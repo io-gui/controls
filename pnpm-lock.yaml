@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       io-gui:
-        specifier: ^1.4.0-rc7
-        version: 1.4.0-rc7
+        specifier: ^1.4.0-rc9
+        version: 1.4.0-rc9
       three:
-        specifier: ^0.166.1
-        version: 0.166.1
+        specifier: ^0.167.0
+        version: 0.167.1
     devDependencies:
       '@types/three':
         specifier: ^0.166.0
@@ -355,8 +355,8 @@ packages:
     resolution: {integrity: sha512-JmXMZ6wuvDmLiHEml9ykzqO6lwFbof0GG4IkcGaENdCRDDmMVnny7s5HsIgHCbaq0w2MyPhDqkhTUgS2LU2PHA==}
     engines: {node: '>=0.8.19'}
 
-  io-gui@1.4.0-rc7:
-    resolution: {integrity: sha512-C/w+UtmcFT6+ZetSabu9sWMGy3xoGAs8sWd8EjnJOl3eH5Y8M94ccgQk04+VxpFXSO+TfxYHGGpwytkMn2Cefw==}
+  io-gui@1.4.0-rc9:
+    resolution: {integrity: sha512-Nr+43qsB1GLnhKxspiQnq86LP/d0e7GrP2iwPmWlGi52QJax6EindufuU5Ewe+k0IZO8ky/DK4VGRpgNhCqdGQ==}
 
   is-extglob@2.1.1:
     resolution: {integrity: sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ==}
@@ -514,8 +514,8 @@ packages:
   text-table@0.2.0:
     resolution: {integrity: sha512-N+8UisAXDGk8PFXP4HAzVR9nbfmVJ3zYLAWiTIoqC5v5isinhr+r5uaO8+7r3BMfuNIufIsA7RdpVgacC2cSpw==}
 
-  three@0.166.1:
-    resolution: {integrity: sha512-LtuafkKHHzm61AQA1be2MAYIw1IjmhOUxhBa0prrLpEMWbV7ijvxCRHjSgHPGp2493wLBzwKV46tA9nivLEgKg==}
+  three@0.167.1:
+    resolution: {integrity: sha512-gYTLJA/UQip6J/tJvl91YYqlZF47+D/kxiWrbTon35ZHlXEN0VOo+Qke2walF1/x92v55H6enomymg4Dak52kw==}
 
   to-regex-range@5.0.1:
     resolution: {integrity: sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==}
@@ -924,7 +924,7 @@ snapshots:
 
   imurmurhash@0.1.4: {}
 
-  io-gui@1.4.0-rc7: {}
+  io-gui@1.4.0-rc9: {}
 
   is-extglob@2.1.1: {}
 
@@ -1049,7 +1049,7 @@ snapshots:
 
   text-table@0.2.0: {}
 
-  three@0.166.1: {}
+  three@0.167.1: {}
 
   to-regex-range@5.0.1:
     dependencies:

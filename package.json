@@ -44,7 +44,7 @@
     "typescript-eslint": "^7.16.1"
   },
   "dependencies": {
-    "io-gui": "^1.4.0-rc8",
-    "three": "^0.166.1"
+    "io-gui": "^1.4.0-rc9",
+    "three": "^0.167.0"
   }
 }

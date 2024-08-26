@@ -1,4 +1,4 @@
-import { IoElement, RegisterIoElement } from 'io-gui';
+import { IoElement, Register } from 'io-gui';
 import { Scene, PerspectiveCamera, WebGLRenderer, Mesh, SphereGeometry, MeshBasicMaterial } from 'three';
 import { OrbitControls, TransformHelper } from './build/index.js';
 
@@ -22,8 +22,6 @@ export class ThreeControlsDemo extends IoElement {
   }
   constructor(properties = {}) {
     super(properties);
-    this.template([['div', 'This page is not ready yet.']]);
-
     const scene = new Scene();
 
     const camera = new PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -55,4 +53,4 @@ export class ThreeControlsDemo extends IoElement {
     renderer.render(scene, camera);
   }
 }
-RegisterIoElement(ThreeControlsDemo);
+Register(ThreeControlsDemo);
