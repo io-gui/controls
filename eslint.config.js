@@ -1,27 +1,36 @@
-import js from "@eslint/js";
+import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
-import tsParser from "@typescript-eslint/parser";
-import globals from "globals";
+import globals from 'globals'
 
 export default tseslint.config(
   {
+    ignores: [
+      'build/**',
+      '**/node_modules/**',
+      '**/*.d.ts',
+      'vite.config.ts',
+      'vite.bundle.config.ts',
+      'eslint.mdcs.js',
+    ],
+  },
+  {
+    files: ['**/*.ts'],
     languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: "module",
+      ecmaVersion: 2023,
+      sourceType: 'module',
       globals: {
-        ...globals.browser
+        ...globals.browser,
       },
-      parser: tsParser,
+      parser: tseslint.parser,
       parserOptions: {
-        project: "./tsconfig.json"
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
       },
     },
-    files: ['**/*.ts'],
     extends: [
       js.configs.recommended,
-      tseslint.configs.base
+      tseslint.configs.base,
     ],
-    plugins: {},
     rules: {
       'no-debugger': 'error',
       'no-console': ['error', { allow: ['warn', 'error', 'info'] }],
@@ -33,11 +42,9 @@ export default tseslint.config(
       '@typescript-eslint/no-empty-function': 'warn',
       'no-unused-labels': 'off',
       'no-unused-vars': 'off',
+      'no-useless-assignment': 'warn',
       'no-var': 'error',
-      'eqeqeq': 'error'
+      'eqeqeq': 'error',
     },
-  },
-  {
-    ignores: [],
   },
 )
