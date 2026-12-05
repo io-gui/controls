@@ -31,10 +31,10 @@ todos:
     status: completed
   - id: p7-readme
     content: "README: install, the one-line import swap, the WebGPURenderer requirement (addons' bare three -> three.webgpu.js), behavior differences, dev commands, credits (three.js API and example, io gizmo code)."
-    status: pending
+    status: completed
   - id: p8-release
     content: "Bundle (vite lib, three external, debug labels stripped), commit build/, version 2.0.0-alpha.1 (from 1.2.0-rc2), CI green; the user checks the demo live."
-    status: pending
+    status: completed
 ---
 
 # TransformControls drop-in (io gizmos)
