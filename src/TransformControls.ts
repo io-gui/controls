@@ -142,8 +142,15 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
   private _dragMode: TransformControlsMode = 'translate'
   /** The hovered or dragged handle, while `axis` names it. */
   private _hot: TransformHandle | null = null
-  /** The region (camera, CSS size) the gizmo is laid out and hit in. */
-  private readonly _view: {camera: ViewCamera; width: number; height: number; freezeFolds: boolean; switches: TransformHandleSwitches}
+  /** What the gizmo is laid out and hit for: the region (camera, CSS size), the switches and the lit handle. */
+  private readonly _frame: {
+    camera: ViewCamera
+    width: number
+    height: number
+    freezeFolds: boolean
+    switches: TransformHandleSwitches
+    hot: TransformHandle | null
+  }
   /** The last pointer in CSS pixels in the region, its ray and its modifiers. */
   private readonly _pointer = {x: 0, y: 0, ray: new Ray(), actionKey: false, shift: false}
   private readonly _domPointer: TransformControlsPointer = {x: 0, y: 0, button: 0}
@@ -167,7 +174,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
     for (const mode of MODES) this._root.add(this._groups[mode].object)
     this._rotateOperator = new RotateOperator(style)
     this._operators = {translate: new TranslateOperator(), rotate: this._rotateOperator, scale: new ScaleOperator()}
-    this._view = {camera: camera as ViewCamera, width: 0, height: 0, freezeFolds: false, switches: this}
+    this._frame = {camera: camera as ViewCamera, width: 0, height: 0, freezeFolds: false, switches: this, hot: null}
 
     defineProperty(this, 'camera', camera)
     defineProperty(this, 'object', undefined)
@@ -214,11 +221,11 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
       const checkRegion = (renderer: {getRenderTarget(): unknown; getViewport(target: Vector4): Vector4}) => {
         if (warned || renderer.getRenderTarget() !== null) return
         renderer.getViewport(_viewport)
-        if (Math.abs(_viewport.z - this._view.width) <= 1 && Math.abs(_viewport.w - this._view.height) <= 1) return
+        if (Math.abs(_viewport.z - this._frame.width) <= 1 && Math.abs(_viewport.w - this._frame.height) <= 1) return
         warned = true
         console.warn(
           `TransformControls: the renderer draws ${_viewport.z}x${_viewport.w} CSS pixels where the controls lay out ` +
-          `${this._view.width}x${this._view.height}; set \`viewport\` or the element's CSS size to the renderer's, or handles ` +
+          `${this._frame.width}x${this._frame.height}; set \`viewport\` or the element's CSS size to the renderer's, or handles ` +
           'and hits misalign.',
         )
       }
@@ -293,7 +300,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
     const handle = this._hotHandle(group)
     if (handle === null || !group.object.visible) return
     const operator = this._operators[mode]
-    operator.start(object, handle.operatorAxis, this.space, this._view, this._pointer, this._snapSetting(mode))
+    operator.start(object, handle.operatorAxis, this.space, this._frame, this._pointer, this._snapSetting(mode))
     this._operator = operator
     this._dragMode = mode
     this._worldPositionStart.copy(this._worldPosition)
@@ -306,8 +313,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
   }
 
   pointerMove(pointer: TransformControlsPointer | null) {
-    if (this.object === undefined || this.axis === null || !this.dragging || (pointer !== null && pointer.button !== -1)) return
-    if (this._operator === null) return
+    if (this._operator === null || this.axis === null || !this.dragging || (pointer !== null && pointer.button !== -1)) return
     if (pointer !== null) {
       this._readRegion()
       this._setPointer(pointer)
@@ -357,7 +363,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
     this.dispatchEvent(_changeEvent)
     this.dispatchEvent(_objectChangeEvent)
     this._readRegion()
-    operator.start(this.object, operator.axis, this.space, this._view, this._pointer, this._snapSetting(this._dragMode))
+    operator.start(this.object, operator.axis, this.space, this._frame, this._pointer, this._snapSetting(this._dragMode))
     this._pointStart.copy(operator.pointStart)
     this._pointEnd.copy(operator.pointEnd)
   }
@@ -420,11 +426,12 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
     group.space = this.space
     if (this.space === 'local') group.orientation.copy(this._worldQuaternion)
     else group.orientation.identity()
-    this._view.freezeFolds = this.dragging
-    group.projectView(this._view)
-    group.drawLook(this.enabled ? this._hotHandle(group) : null)
+    const frame = this._frame
+    frame.freezeFolds = this.dragging
+    frame.hot = this.enabled ? this._hotHandle(group) : null
+    group.layout(frame)
     const operator = this._operator
-    group.drawGuides(operator !== null && this._dragMode === mode ? operator : null, this._view)
+    group.drawGuides(operator !== null && this._dragMode === mode ? operator : null, frame)
   }
 
   /** The handle of `group` that `axis` names: the hovered one, else the first of that name. */
@@ -495,28 +502,28 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
 
   /** Reads the region: the camera, and the CSS size of `viewport`, else of the element. Whether it has an area. */
   private _readRegion() {
-    const view = this._view
+    const frame = this._frame
     const viewport = this.viewport
     const element = this.domElement
-    view.camera = this.camera as ViewCamera
+    frame.camera = this.camera as ViewCamera
     if (viewport !== null) {
-      view.width = viewport.z
-      view.height = viewport.w
+      frame.width = viewport.z
+      frame.height = viewport.w
     } else if (element !== null) {
-      view.width = element.clientWidth
-      view.height = element.clientHeight
+      frame.width = element.clientWidth
+      frame.height = element.clientHeight
     } else {
-      view.width = view.height = 0
+      frame.width = frame.height = 0
     }
-    return view.width > 0 && view.height > 0
+    return frame.width > 0 && frame.height > 0
   }
 
   /** Takes `pointer` (NDC in the region, as last read): CSS pixels in it, and the ray, set on the shared raycaster. */
   private _setPointer(pointer: TransformControlsPointer) {
     _raycaster.setFromCamera(_ndc.set(pointer.x, pointer.y), this.camera)
     this._pointer.ray.copy(_raycaster.ray)
-    this._pointer.x = (pointer.x + 1) / 2 * this._view.width
-    this._pointer.y = (1 - pointer.y) / 2 * this._view.height
+    this._pointer.x = (pointer.x + 1) / 2 * this._frame.width
+    this._pointer.y = (1 - pointer.y) / 2 * this._frame.height
   }
 
   private _readModifiers(event: MouseEvent | KeyboardEvent) {
@@ -561,7 +568,6 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
 
   private readonly _onPointerHover = (event: PointerEvent) => {
     if (!this.enabled || (event.pointerType !== 'mouse' && event.pointerType !== 'pen')) return
-    this._readModifiers(event)
     this.pointerHover(this._getPointer(event))
   }
 
@@ -580,7 +586,6 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
     element.removeEventListener('pointermove', this._onPointerMove)
     // Windows shows the context menu as the right button is released, after this: prevented then.
     if (event.button !== 2) element.removeEventListener('contextmenu', this._onContextMenu)
-    this._readModifiers(event)
     this.pointerUp(this._getPointer(event))
   }
 

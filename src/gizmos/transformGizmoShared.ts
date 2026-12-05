@@ -254,7 +254,7 @@ export abstract class TransformGizmoGroup<Source = unknown> {
   /** Pivot in CSS pixels, for the last `layout`. */
   readonly pivotPixels = new Vector2()
 
-  /** The handles, sorted in place by `drawLook`: far to near. */
+  /** The handles, sorted in place by `_draw`: far to near. */
   private _drawOrder: TransformHandle[] | null = null
 
   constructor(readonly style: TransformGizmoStyle) {}
@@ -279,12 +279,12 @@ export abstract class TransformGizmoGroup<Source = unknown> {
 
   /** Projects and draws every handle for `frame`. */
   layout(frame: TransformGizmoFrame) {
-    this.projectView(frame)
-    this.drawLook(frame.hot)
+    this._project(frame)
+    this._draw(frame.hot)
   }
 
   /** Places every handle for `view`: axes, folds, what shows and can be hit. Writes no instance data. */
-  projectView(view: TransformGizmoView) {
+  private _project(view: TransformGizmoView) {
     this.pixel = worldPerPixelAt(view.camera, this.pivot, view.height)
     eyeDirection(view.camera, this.pivot, this.eye)
     projectToPixels(view.camera, this.pivot, view.width, view.height, _point)
@@ -306,7 +306,7 @@ export abstract class TransformGizmoGroup<Source = unknown> {
   }
 
   /** Draws every handle as last projected, `hot` (one of its handles, or null) lighting: states, shapes, draw order. */
-  drawLook(hot: TransformHandle | null) {
+  private _draw(hot: TransformHandle | null) {
     for (const handle of this.handles) {
       handle.state = !hot ? 'normal' : handle.litBy(hot) ? 'hot' : 'dimmed'
       handle.draw()
