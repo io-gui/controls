@@ -8,7 +8,7 @@ import {
   TransformGuideView,
   TransformHandle,
 } from './transformGizmoShared.js'
-import { AXIS_KEYS, PLANE_KEYS, PLANE_NORMALS } from '../operators/transformShared.js'
+import { AXIS_KEYS, PLANE_KEYS } from '../operators/transformShared.js'
 
 /**
  * Scale gizmo: cubes, no lines, along the axes of the gizmo's space. X / Y / Z cubes on the axes; XY / YZ / XZ cubes at
@@ -24,13 +24,12 @@ export class ScaleGizmoGroup extends TransformGizmoGroup<AxisGuideSource> {
 
   constructor(style: TransformGizmoStyle) {
     super(style)
-    const {colors} = style
     this.handles = [
-      ...AXIS_KEYS.map(axis => new BoxHandle(this, axis, axis, axis, 0, colors[axis])),
-      ...PLANE_KEYS.map(plane => new BoxHandle(this, plane, plane, plane, 0, colors[PLANE_NORMALS[plane]])),
-      ...AXIS_KEYS.map(axis => new BoxHandle(this, 'xyz', 'uniform', axis, 1, colors.uniform)),
+      ...AXIS_KEYS.map(axis => new BoxHandle(this, axis)),
+      ...PLANE_KEYS.map(plane => new BoxHandle(this, plane)),
+      ...AXIS_KEYS.map(axis => new BoxHandle(this, axis, true)),
     ]
-    this._guide = new AxisGuideMesh(colors)
+    this._guide = new AxisGuideMesh(style.colors)
     this.guides = [this._guide]
     this.adopt()
   }

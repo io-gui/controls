@@ -6,6 +6,7 @@ import {
   AREA_HIT_SLOP,
   ARROW_FIT_MARGIN,
   AXIS_END_ON,
+  CENTER_OPACITY,
   GIZMO_OUTLINE,
   PLANE_EDGE_ON,
   PLANE_FILL_OPACITY,
@@ -31,10 +32,12 @@ export class ArrowHandle extends TransformHandle {
   readonly end = new Vector3()
   readonly screenStart = new Vector3()
   readonly screenEnd = new Vector3()
+  private readonly _color: Color
   private _onScreen = false
 
-  constructor(group: TransformGizmoGroup, readonly axis: AxisKey, private readonly _color: Color) {
+  constructor(group: TransformGizmoGroup, readonly axis: AxisKey) {
     super(group, axis, axis)
+    this._color = group.style.colors[axis]
     this.object = new ArrowMesh(1, {shaftHalfWidth: group.style.layout.shaftHalfWidth, ...GIZMO_OUTLINE})
   }
 
@@ -124,8 +127,8 @@ export class PlaneHandle extends TransformHandle {
 
 /**
  * Scale cube (the layout's `scaleBox`) at the pivot's depth, turned with its group: `at` CSS pixels along one folded axis,
- * or along both of a plane's (the far corner of the rectangle the axis cubes span with the pivot); `stack` cubes further
- * along for the uniform cubes. Hides at once with its axis near the view ray (`AXIS_END_ON`) or its plane edge-on
+ * or along both of a plane's (the far corner of the rectangle the axis cubes span with the pivot); a uniform cube sits
+ * flush past its axis's. Hides at once with its axis near the view ray (`AXIS_END_ON`) or its plane edge-on
  * (`PLANE_EDGE_ON`), where it cannot be hit either.
  */
 export class BoxHandle extends TransformHandle {
@@ -137,18 +140,18 @@ export class BoxHandle extends TransformHandle {
   private readonly _axes: readonly AxisKey[]
   /** The plane's normal for a plane cube; null on an axis. */
   private readonly _normal: AxisKey | null
+  /** Cubes past `at` along its axis: 1 for a uniform cube. */
+  private readonly _stack: number
+  private readonly _color: Color
 
-  constructor(
-    group: TransformGizmoGroup,
-    axes: string,
-    operatorAxis: string,
-    readonly along: AxisKey | PlaneKey,
-    private readonly _stack: number,
-    private readonly _color: Color,
-  ) {
-    super(group, axes, operatorAxis)
+  /** Scales along `along`; with `uniform`, all axes at once, past `along`'s cube. */
+  constructor(group: TransformGizmoGroup, along: AxisKey | PlaneKey, uniform = false) {
+    super(group, uniform ? 'xyz' : along, uniform ? 'uniform' : along)
+    const colors = group.style.colors
     this._axes = [...along] as AxisKey[]
     this._normal = along.length === 2 ? PLANE_NORMALS[along as PlaneKey] : null
+    this._stack = uniform ? 1 : 0
+    this._color = uniform ? colors.uniform : colors[this._normal ?? along as AxisKey]
   }
 
   project(view: TransformGizmoView) {
@@ -186,8 +189,8 @@ export class BoxHandle extends TransformHandle {
 }
 
 /**
- * Circle outline (the layout's `centerRadius`) around the projected pivot, drawn after the other handles and hit ahead of
- * them anywhere inside it and `AREA_HIT_SLOP` beyond.
+ * Circle outline (the layout's `centerRadius`) around the projected pivot, moving in the view plane: drawn after the other
+ * handles and hit ahead of them anywhere inside it and `AREA_HIT_SLOP` beyond.
  */
 export class CenterHandle extends TransformHandle {
   readonly object: RingMesh
@@ -195,8 +198,8 @@ export class CenterHandle extends TransformHandle {
   override layer = 1
   private readonly _screen = new Vector3()
 
-  constructor(group: TransformGizmoGroup, operatorAxis: string, private readonly _color: Color, private readonly _opacity: number) {
-    super(group, 'xyz', operatorAxis)
+  constructor(group: TransformGizmoGroup) {
+    super(group, 'xyz', 'view')
     this.object = new RingMesh(1, {halfWidth: group.style.layout.ringHalfWidth, ...GIZMO_OUTLINE})
   }
 
@@ -208,7 +211,8 @@ export class CenterHandle extends TransformHandle {
   }
 
   draw() {
-    this.object.setRing(0, this.ellipse, stateColor(this._color, this.state, this.group.style.colors, _color), this._opacity)
+    const colors = this.group.style.colors
+    this.object.setRing(0, this.ellipse, stateColor(colors.view, this.state, colors, _color), CENTER_OPACITY)
   }
 
   hitTest(x: number, y: number) {

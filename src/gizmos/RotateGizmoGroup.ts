@@ -114,12 +114,16 @@ class AxisRingHandle extends TransformHandle {
 class ScreenRingHandle extends TransformHandle {
   readonly object: RingMesh
   readonly ellipse = new ScreenEllipse()
+  private readonly _color: Color
+  private readonly _opacity: number
 
-  constructor(group: RotateGizmoGroup, axes: 'view' | 'trackball', private readonly _color: Color, private readonly _opacity: number) {
+  constructor(group: RotateGizmoGroup, axes: 'view' | 'trackball') {
     super(group, axes, axes)
     this.object = new RingMesh(1, {halfWidth: group.style.layout.ringHalfWidth, ...GIZMO_OUTLINE})
     this.fallback = axes === 'trackball'
     this.layer = this.fallback ? -1 : 1
+    this._color = group.style.colors[axes]
+    this._opacity = this.fallback ? TRACKBALL_OPACITY : 1
   }
 
   private get _radius() {
@@ -234,11 +238,10 @@ export class RotateGizmoGroup extends TransformGizmoGroup<RotateGuideSource> {
 
   constructor(style: TransformGizmoStyle) {
     super(style)
-    const {colors} = style
     this.handles = [
       ...AXIS_KEYS.map(axis => new AxisRingHandle(this, axis)),
-      new ScreenRingHandle(this, 'view', colors.view, 1),
-      new ScreenRingHandle(this, 'trackball', colors.trackball, TRACKBALL_OPACITY),
+      new ScreenRingHandle(this, 'view'),
+      new ScreenRingHandle(this, 'trackball'),
     ]
     this._guide = new SweptSectorMesh(style)
     this.guides = [this._guide]

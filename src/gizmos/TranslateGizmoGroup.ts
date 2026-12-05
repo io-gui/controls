@@ -3,7 +3,6 @@ import { ArrowHandle, CenterHandle, PlaneHandle } from './transformHandles.js'
 import {
   AxisGuideMesh,
   AxisGuideSource,
-  CENTER_OPACITY,
   TransformGizmoGroup,
   TransformGizmoStyle,
   TransformGuideView,
@@ -30,13 +29,12 @@ export class TranslateGizmoGroup extends TransformGizmoGroup<TranslateGuideSourc
 
   constructor(style: TransformGizmoStyle) {
     super(style)
-    const {colors} = style
     this.handles = [
-      ...AXIS_KEYS.map(axis => new ArrowHandle(this, axis, colors[axis])),
-      new CenterHandle(this, 'view', colors.view, CENTER_OPACITY),
+      ...AXIS_KEYS.map(axis => new ArrowHandle(this, axis)),
+      new CenterHandle(this),
       ...PLANE_KEYS.map(plane => new PlaneHandle(this, plane)),
     ]
-    this._guide = new AxisGuideMesh(colors)
+    this._guide = new AxisGuideMesh(style.colors)
     this.guides = [this._guide]
     this.adopt()
   }
