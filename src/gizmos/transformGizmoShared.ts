@@ -1,9 +1,9 @@
 import { Color, Object3D, Quaternion, Vector2, Vector3 } from 'three/webgpu'
-import { ViewCamera, projectToPixels, worldPerPixelAt } from '../utils/camera.js'
+import { projectToPixels, worldPerPixelAt } from '../utils/camera.js'
 import { AXIS_COLORS } from '../primitives/arrow.js'
 import { eyeDirection, projectLine } from '../primitives/projected.js'
 import { LineMesh } from '../primitives/shapeMeshes.js'
-import { AXIS_KEYS, AxisKey, TransformSpace } from '../operators/transformShared.js'
+import { AXIS_KEYS, AxisKey, TransformRegion, TransformSpace } from '../operators/transformShared.js'
 
 /**
  * CSS-pixel layout of the move, rotate and scale gizmos at `size` (1: tuned by eye in io): distances from the pivot.
@@ -121,7 +121,7 @@ export function stateColor(base: Color, state: HandleState, colors: TransformGiz
 }
 
 /** Pixel position of `point` in `view`; false when it is not in front of the camera. */
-export function toScreen(view: TransformGuideView, point: Vector3, out: Vector3): boolean {
+export function toScreen(view: TransformRegion, point: Vector3, out: Vector3): boolean {
   projectToPixels(view.camera, point, view.width, view.height, out)
   return out.z >= -1 && out.z <= 1
 }
@@ -155,11 +155,7 @@ export function switchedOn(name: TransformHandleName, switches: TransformHandleS
 }
 
 /** The view gizmos are projected for: what hit tests need. */
-export interface TransformGizmoView {
-  readonly camera: ViewCamera
-  /** CSS pixels. */
-  readonly width: number
-  readonly height: number
+export interface TransformGizmoView extends TransformRegion {
   /** Keeps folds as they are (a drag runs). */
   readonly freezeFolds: boolean
   readonly switches: TransformHandleSwitches
@@ -169,9 +165,6 @@ export interface TransformGizmoView {
 export interface TransformGizmoFrame extends TransformGizmoView {
   readonly hot: TransformHandle | null
 }
-
-/** What the guides of a running drag are drawn for. */
-export type TransformGuideView = Pick<TransformGizmoView, 'camera' | 'width' | 'height'>
 
 /** What the constraint lines of a running move or scale read from it. */
 export interface AxisGuideSource {
@@ -282,7 +275,7 @@ export abstract class TransformGizmoGroup<Source = unknown> {
   }
 
   /** Draws the guides of `source`, a running drag from one of its handles; null hides them. */
-  abstract drawGuides(source: Source | null, view: TransformGuideView): void
+  abstract drawGuides(source: Source | null, view: TransformRegion): void
 
   /** Projects and draws every handle for `frame`. */
   layout(frame: TransformGizmoFrame) {
@@ -364,7 +357,7 @@ export class AxisGuideMesh extends LineMesh {
    * Draws the lines of `source` for `view`, with the diagonal it keeps to (`diagonal`: the second axis's amount per the
    * first's, 1 or -1; 0 for none); null hides them.
    */
-  drawGuide(source: AxisGuideSource | null, {camera, width, height}: TransformGuideView, diagonal = 0) {
+  drawGuide(source: AxisGuideSource | null, {camera, width, height}: TransformRegion, diagonal = 0) {
     this.visible = false
     const axis = source?.axis
     if (!source || !axis || axis.length > 2) return

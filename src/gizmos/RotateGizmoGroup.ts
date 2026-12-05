@@ -10,12 +10,11 @@ import {
   TransformGizmoGroup,
   TransformGizmoStyle,
   TransformGizmoView,
-  TransformGuideView,
   TransformHandle,
   stateColor,
   toScreen,
 } from './transformGizmoShared.js'
-import { AXIS_KEYS, AxisKey } from '../operators/transformShared.js'
+import { AXIS_KEYS, AxisKey, TransformRegion } from '../operators/transformShared.js'
 
 /** What the sector of a running rotation reads from it. */
 export interface RotateGuideSource {
@@ -170,7 +169,7 @@ const _plane = new Plane()
 
 /** CSS pixels of the point `angle` radians around the circle about `center`, from `start` toward `side`. */
 function circlePixels(
-  {camera, width, height}: TransformGuideView,
+  {camera, width, height}: TransformRegion,
   center: Vector3,
   start: Vector3,
   side: Vector3,
@@ -197,7 +196,7 @@ class SweptSectorMesh extends SectorMesh {
   }
 
   /** Draws the sector `source` swept for `view`; null hides it. */
-  drawGuide(source: RotateGuideSource | null, view: TransformGuideView) {
+  drawGuide(source: RotateGuideSource | null, view: TransformRegion) {
     this.visible = false
     if (!source || source.axis === 'trackball' || source.worldAxis.lengthSq() === 0) return
     const {axis, worldAxis, pivot, angle} = source
@@ -248,7 +247,7 @@ export class RotateGizmoGroup extends TransformGizmoGroup<RotateGuideSource> {
     this.adopt()
   }
 
-  drawGuides(source: RotateGuideSource | null, view: TransformGuideView) {
+  drawGuides(source: RotateGuideSource | null, view: TransformRegion) {
     this._guide.drawGuide(source, view)
   }
 

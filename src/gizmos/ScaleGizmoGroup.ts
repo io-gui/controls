@@ -5,10 +5,9 @@ import {
   AxisGuideSource,
   TransformGizmoGroup,
   TransformGizmoStyle,
-  TransformGuideView,
   TransformHandle,
 } from './transformGizmoShared.js'
-import { AXIS_KEYS, PLANE_KEYS } from '../operators/transformShared.js'
+import { AXIS_KEYS, PLANE_KEYS, TransformRegion } from '../operators/transformShared.js'
 
 /**
  * Scale gizmo: cubes, no lines, along the axes of the gizmo's space. X / Y / Z cubes on the axes; XY / YZ / XZ cubes at
@@ -38,7 +37,7 @@ export class ScaleGizmoGroup extends TransformGizmoGroup<AxisGuideSource> {
     return this.space === 'local' || handle.axes === 'xyz'
   }
 
-  drawGuides(source: AxisGuideSource | null, view: TransformGuideView) {
+  drawGuides(source: AxisGuideSource | null, view: TransformRegion) {
     this._guide.drawGuide(source, view)
   }
 

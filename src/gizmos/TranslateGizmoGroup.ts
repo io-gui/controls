@@ -5,10 +5,9 @@ import {
   AxisGuideSource,
   TransformGizmoGroup,
   TransformGizmoStyle,
-  TransformGuideView,
   TransformHandle,
 } from './transformGizmoShared.js'
-import { AXIS_KEYS, PLANE_KEYS } from '../operators/transformShared.js'
+import { AXIS_KEYS, PLANE_KEYS, TransformRegion } from '../operators/transformShared.js'
 
 /** What the lines of a running move read from it. */
 export interface TranslateGuideSource extends AxisGuideSource {
@@ -39,7 +38,7 @@ export class TranslateGizmoGroup extends TransformGizmoGroup<TranslateGuideSourc
     this.adopt()
   }
 
-  drawGuides(source: TranslateGuideSource | null, view: TransformGuideView) {
+  drawGuides(source: TranslateGuideSource | null, view: TransformRegion) {
     this._guide.drawGuide(source, view, source?.diagonal ?? 0)
   }
 
