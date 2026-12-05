@@ -8,7 +8,7 @@ export const resolveConfig = {
       find: /^\.\/build\/(.*)\.js$/,
       replacement: new URL('./src/$1.ts', import.meta.url).pathname,
     },
-    // WebGPU only: addons that import bare 'three' share the three/webgpu build (as in index.html's import map)
+    // WebGPU only: addons that import bare 'three' share the three/webgpu build (as three's WebGPU examples map it)
     // instead of pulling in the WebGL build next to it.
     {
       find: /^three$/,
