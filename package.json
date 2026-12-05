@@ -16,6 +16,9 @@
   },
   "files": [
     "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test-d.ts",
+    "!src/test",
     "build",
     "LICENSE",
     "README.md"

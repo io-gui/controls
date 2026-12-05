@@ -274,7 +274,7 @@ src/
   - test: `@vitest/browser-playwright 5.0.5`, `@vitest/ui 5.0.5`, `playwright ^1.65.2`, `vitest 5.0.5`;
   - types and peer: `@types/node ^26.6.11`, `@types/three ^0.187.0`, `three ^0.187.0`.
 - Removed: `@io-gui/core`, `globals`, `eslint-config-mdcs`, `lint:build`, `pnpm.overrides`, `dependencies.three`.
-- An `exports` map like io's (`types`/`import`/`default` → `build/index.*`); `files`: src, build, LICENSE, README; `sideEffects: false`.
+- An `exports` map like io's (`types`/`import`/`default` → `build/index.*`); `files`: src (tests excluded), build, LICENSE, README; `sideEffects: false`.
 
 **Config files**
 - **tsconfig.json:** io's compiler options (already equal), `outDir build`, `rootDir src`; tests and `src/test/` excluded.
