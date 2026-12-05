@@ -2,7 +2,6 @@ import { BufferGeometry, Float32BufferAttribute, Node } from 'three/webgpu'
 import {
   Fn,
   If,
-  abs,
   cameraProjectionMatrix,
   cameraViewMatrix,
   clamp,
@@ -26,22 +25,14 @@ export function expandScreenQuad(
 ) {
   const clipCenter = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(worldPos, 1.0)).toVar()
   const outClip = vec4(0.0, 0.0, -2.0, 1.0).toVar()
-  const outDepth = float(1.0).toVar()
   const localPx = corner.mul(quadRadiusPx).toVar()
 
   If(clipCenter.z.greaterThanEqual(0.0).and(clipCenter.w.greaterThan(0.0)), () => {
     const clipOffset = localPx.mul(2.0).div(viewportSize).mul(clipCenter.w)
     outClip.assign(vec4(clipCenter.xy.add(clipOffset), clipCenter.z, clipCenter.w))
-    outDepth.assign(clamp(clipCenter.z.div(clipCenter.w), 0.0, 1.0))
   })
 
-  return {clipPos: outClip, localPx, depth: outDepth}
-}
-
-/** World units per physical pixel at `worldPos` (works identically for perspective and orthographic cameras). */
-export function worldPerPixelNode(clipW: Node<'float'>): Node<'float'> {
-  const projY = abs(cameraProjectionMatrix.mul(vec4(0.0, 1.0, 0.0, 0.0)).y)
-  return clipW.mul(2.0).div(max(projY.mul(viewportSize.y), float(1e-6)))
+  return {clipPos: outClip, localPx}
 }
 
 /** 2D distance from point `p` to line segment `a`–`b`. */
@@ -55,11 +46,6 @@ export const sdSegment2D = Fn(([p, a, b]: [Node<'vec2'>, Node<'vec2'>, Node<'vec
 /** Signed 2D distance from point `p` to a circle of radius `r` centered at the origin (`< 0` inside). */
 export function sdCircle(p: Node<'vec2'>, r: Node<'float'>): Node<'float'> {
   return length(p).sub(r)
-}
-
-/** Unsigned 2D distance from point `p` to a ring (circle outline) of radius `r` centered at the origin. */
-export function sdRing(p: Node<'vec2'>, r: Node<'float'>): Node<'float'> {
-  return abs(sdCircle(p, r))
 }
 
 /** Antialiased 2D SDF stroke coverage from unsigned distance `dist` and `halfWidth` (both in physical pixels). */

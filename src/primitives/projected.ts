@@ -4,7 +4,7 @@ import type { ViewCamera } from '../utils/camera.js'
 import { sdSegment2D } from './sdf.js'
 
 /**
- * Shapes projected on the CPU per view (ADR-0036): a 3D circle's exact image on screen, a 3D quad's corners and a cube's,
+ * Shapes projected on the CPU per view: a 3D circle's exact image on screen, a 3D quad's corners and a cube's,
  * in CSS pixels with y down (as `projectToPixels`), plus their signed distances, mirrored by the TSL `sdEllipse` and
  * `sdConvexQuad` that shape meshes draw with.
  */

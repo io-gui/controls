@@ -4,7 +4,6 @@ import {
   ColorRepresentation,
   DoubleSide,
   InstancedBufferAttribute,
-  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   Node,
@@ -35,17 +34,8 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
-import {
-  ARROW_FADE_END,
-  ARROW_FADE_START,
-  AXIS_COLORS,
-  ArrowShape,
-  arrowDistance,
-  arrowFadeNode,
-  arrowForeshorteningNode,
-  expandArrowClip,
-} from './arrow.js'
-import { createFatLineBaseGeometry, fatLineDepth } from './fatLine.js'
+import { ArrowShape, arrowDistance, expandArrowClip } from './arrow.js'
+import { createFatLineBaseGeometry } from './fatLine.js'
 import { createQuadBaseGeometry, expandScreenQuad, sdCircle, sdSegment2D, sdfFill, sdfStroke } from './sdf.js'
 import { ditherAlpha } from './dither.js'
 import { BOX_FACES, ScreenCut, ScreenEllipse, ScreenSector, sdConvexQuad, sdEllipse } from './projected.js'
@@ -84,8 +74,6 @@ function shadeShape(
 }
 
 export interface ShapeMeshOptions {
-  /** Tests against the depth drawn before (default `true`); gizmos draw on top with `false`. */
-  depthTest?: boolean
   /** Outline width in CSS pixels (default `0`). */
   outlineWidth?: number
   /** Outline color (default black). */
@@ -93,8 +81,8 @@ export interface ShapeMeshOptions {
 }
 
 /**
- * Instanced screen-space SDF shapes (ADR-0035) drawn in one call, with an optional outline. Sizes are in
- * CSS pixels and read every draw; instance data is in world space (identity object matrix, never culled).
+ * Instanced screen-space SDF shapes drawn in one call on top of the scene, with an optional outline. Sizes
+ * are in CSS pixels and read every draw; instance data is in world space (identity object matrix, never culled).
  */
 abstract class ShapeMesh extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   /** Outline width in CSS pixels. */
@@ -107,7 +95,7 @@ abstract class ShapeMesh extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   constructor(geometry: BufferGeometry, count: number, name: string, options: ShapeMeshOptions) {
     super(geometry, new MeshBasicNodeMaterial({
       transparent: true,
-      depthTest: options.depthTest ?? true,
+      depthTest: false,
       depthWrite: false,
       side: DoubleSide,
       forceSinglePass: true,
@@ -144,25 +132,12 @@ abstract class ShapeMesh extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   }
 }
 
-export interface ArrowMeshOptions extends ShapeMeshOptions, Partial<ArrowShape> {
-  /** Foreshortening ratio where arrows start to show (default `ARROW_FADE_START`). */
-  fadeStart?: number
-  /** Foreshortening ratio where arrows fully show (default `ARROW_FADE_END`; `0` turns fading off). */
-  fadeEnd?: number
-}
-
-const _origin = new Vector3()
-const _axis = new Vector3()
-const _tip = new Vector3()
-const _color = new Color()
-const AXIS_KEYS = ['x', 'y', 'z'] as const
+export interface ArrowMeshOptions extends ShapeMeshOptions, Partial<ArrowShape> {}
 
 /** `count` arrows (`arrowDistance`) sharing one shape; each has world start / end and a color. */
 export class ArrowMesh extends ShapeMesh {
   /** Shape in CSS pixels, read every draw. Headless by default. */
   readonly shape: Required<ArrowShape>
-  fadeStart: number
-  fadeEnd: number
 
   private readonly _start: InstancedBufferAttribute
   private readonly _end: InstancedBufferAttribute
@@ -177,8 +152,6 @@ export class ArrowMesh extends ShapeMesh {
       startGap: options.startGap ?? 0,
       endGap: options.endGap ?? 0,
     }
-    this.fadeStart = options.fadeStart ?? ARROW_FADE_START
-    this.fadeEnd = options.fadeEnd ?? ARROW_FADE_END
     this._start = this.instanceAttribute('aStart', 3)
     this._end = this.instanceAttribute('aEnd', 3)
     this._color = this.instanceAttribute('aColor', 4)
@@ -191,34 +164,29 @@ export class ArrowMesh extends ShapeMesh {
       startGap: this.cssUniform(() => shape.startGap),
       endGap: this.cssUniform(() => shape.endGap),
     }
-    const fadeStart = uniform(0).onObjectUpdate(() => this.fadeStart)
-    const fadeEnd = uniform(0).onObjectUpdate(() => this.fadeEnd)
     const vLocal = varyingProperty('vec3', 'vArrowLocal')
-    const vDepth = varyingProperty('vec3', 'vArrowDepth')
+    const vClipW = varyingProperty('float', 'vArrowClipW')
     const vColor = varyingProperty('vec4', 'vArrowColor')
 
     this.material.vertexNode = Fn(() => {
       const corner = attribute('position', 'vec3')
       const start = attribute('aStart', 'vec3')
       const end = attribute('aEnd', 'vec3')
-      const color = attribute('aColor', 'vec4')
       const viewProjection = cameraProjectionMatrix.mul(cameraViewMatrix)
       const clipStart = viewProjection.mul(vec4(start, 1.0))
       const clipEnd = viewProjection.mul(vec4(end, 1.0))
       const arrow = expandArrowClip(clipStart, clipEnd, corner.x, corner.y, shapePx, this.outlinePx)
-      const fade = arrowFadeNode(arrowForeshorteningNode(start, end), fadeStart, fadeEnd)
       vLocal.assign(vec3(arrow.perpW, arrow.alongW, arrow.segLen))
-      vDepth.assign(arrow.depthData)
-      vColor.assign(vec4(color.xyz, color.w.mul(fade)))
-      return select(fade.greaterThan(0.0), arrow.clipPos, vec4(0.0, 0.0, -2.0, 1.0))
+      vClipW.assign(arrow.clipW)
+      vColor.assign(attribute('aColor', 'vec4'))
+      return arrow.clipPos
     })()
     this.material.colorNode = Fn(() => shadeShape(
-      arrowDistance(vLocal.x, vLocal.y, vLocal.z, vDepth.x, shapePx),
+      arrowDistance(vLocal.x, vLocal.y, vLocal.z, vClipW, shapePx),
       vColor,
       this.outlinePx,
       this.outlineColorNode,
     ))()
-    if (this.material.depthTest) this.material.depthNode = fatLineDepth(vLocal.y, vLocal.z, vDepth)
   }
 
   setArrow(index: number, start: Vector3, end: Vector3, color: Color, alpha = 1) {
@@ -230,14 +198,6 @@ export class ArrowMesh extends ShapeMesh {
     this._color.needsUpdate = true
   }
 
-  /** Writes three arrows from `index`: `matrix`'s position along its X / Y / Z axes (scale ignored), `size` long. */
-  setAxes(index: number, matrix: Matrix4, size: number) {
-    _origin.setFromMatrixPosition(matrix)
-    for (const [i, key] of AXIS_KEYS.entries()) {
-      _axis.setFromMatrixColumn(matrix, i).normalize()
-      this.setArrow(index + i, _origin, _tip.copy(_origin).addScaledVector(_axis, size), _color.set(AXIS_COLORS[key]))
-    }
-  }
 }
 
 export interface DiscMeshOptions extends ShapeMeshOptions {
@@ -261,14 +221,12 @@ export class DiscMesh extends ShapeMesh {
 
     const radiusPx = this.cssUniform(() => this.radius)
     const vLocal = varyingProperty('vec2', 'vDiscLocal')
-    const vDepth = varyingProperty('float', 'vDiscDepth')
     const vColor = varyingProperty('vec4', 'vDiscColor')
 
     this.material.vertexNode = Fn(() => {
       const corner = attribute('position', 'vec3').xy
       const quad = expandScreenQuad(attribute('aCenter', 'vec3'), corner, radiusPx.add(this.outlinePx).add(1.5))
       vLocal.assign(quad.localPx)
-      vDepth.assign(quad.depth)
       vColor.assign(attribute('aColor', 'vec4'))
       return quad.clipPos
     })()
@@ -278,7 +236,6 @@ export class DiscMesh extends ShapeMesh {
       this.outlinePx,
       this.outlineColorNode,
     ))()
-    if (this.material.depthTest) this.material.depthNode = vDepth
   }
 
   setDisc(index: number, center: Vector3, color: Color, alpha = 1) {
@@ -296,16 +253,16 @@ function pixelToClip(pixel: Node<'vec2'>): Node<'vec4'> {
 }
 
 /**
- * Screen-space shapes (ADR-0036): instance data in CSS pixels, projected on the CPU for one view and written before it
- * draws (`drawPrepare`), so hit tests read the same numbers. Drawn on top, without depth.
+ * Screen-space shapes: instance data in CSS pixels, projected on the CPU for one view and written before it
+ * draws, so hit tests read the same numbers. Drawn on top, without depth.
  */
 abstract class ScreenShapeMesh extends ShapeMesh {
-  constructor(count: number, name: string, options: Omit<ShapeMeshOptions, 'depthTest'>) {
-    super(createQuadBaseGeometry(), count, name, {...options, depthTest: false})
+  constructor(count: number, name: string, options: ShapeMeshOptions) {
+    super(createQuadBaseGeometry(), count, name, options)
   }
 }
 
-export interface RingMeshOptions extends Omit<ShapeMeshOptions, 'depthTest'> {
+export interface RingMeshOptions extends ShapeMeshOptions {
   /** Half width of the stroke in CSS pixels (default `1`). */
   halfWidth?: number
 }
@@ -378,7 +335,7 @@ export class RingMesh extends ScreenShapeMesh {
   }
 }
 
-export interface QuadMeshOptions extends Omit<ShapeMeshOptions, 'depthTest'> {
+export interface QuadMeshOptions extends ShapeMeshOptions {
   /** Opacity of the inside, within the border (default `0.3`); dithered with `DITHERED_FILLS`. */
   fillOpacity?: number
   /** Width of the solid border along the edges in CSS pixels (default `1`). */
@@ -446,7 +403,7 @@ export class QuadMesh extends ScreenShapeMesh {
   }
 }
 
-export interface LineMeshOptions extends Omit<ShapeMeshOptions, 'depthTest'> {
+export interface LineMeshOptions extends ShapeMeshOptions {
   /** Half width of the stroke in CSS pixels (default `1`). */
   halfWidth?: number
   /** CSS pixels from each line's fade center where it starts fading out, and where it is gone (default: no fade). */
@@ -519,7 +476,7 @@ export class LineMesh extends ScreenShapeMesh {
   }
 }
 
-export interface SectorMeshOptions extends Omit<ShapeMeshOptions, 'depthTest'> {
+export interface SectorMeshOptions extends ShapeMeshOptions {
   /** Opacity of the inside, within the border (default `0.3`); dithered with `DITHERED_FILLS`. */
   fillOpacity?: number
   /** Width of the solid border along the arc and both edges in CSS pixels (default `1`). */
@@ -607,13 +564,13 @@ export class SectorMesh extends ScreenShapeMesh {
   }
 }
 
-export type BoxMeshOptions = Omit<ShapeMeshOptions, 'depthTest'>
+export type BoxMeshOptions = ShapeMeshOptions
 
 const _boxAxis = new Vector3()
 
 /**
  * `count` cubes in world space, each with a center, orientation, half size and color: solid faces, the edges where the
- * faces turned to the camera meet in the outline color and width, and the outline and hit band around the cube's image.
+ * faces turned to the camera meet in the outline color and width, and the outline around the cube's image.
  * The vertex stage projects the corners and keeps the face of each axis turned to the camera; the fragment stage measures
  * them on screen, anti-aliased like the other shapes (`projectBox` and `boxDistance` measure the same image). Drawn on
  * top, without depth.
@@ -625,7 +582,7 @@ export class BoxMesh extends ShapeMesh {
   private readonly _color: InstancedBufferAttribute
 
   constructor(count: number, options: BoxMeshOptions = {}) {
-    super(createQuadBaseGeometry(), count, 'BoxMesh', {...options, depthTest: false})
+    super(createQuadBaseGeometry(), count, 'BoxMesh', options)
     this._center = this.instanceAttribute('aCenter', 4)
     this._axisX = this.instanceAttribute('aAxisX', 3)
     this._axisY = this.instanceAttribute('aAxisY', 3)

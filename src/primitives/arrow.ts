@@ -1,18 +1,11 @@
 import { Camera, Node, OrthographicCamera, Vector3 } from 'three/webgpu'
 import {
   abs,
-  cameraProjectionMatrix,
-  cameraViewMatrix,
-  clamp,
-  cross,
   float,
-  length,
   max,
   min,
-  normalize,
   select,
   vec2,
-  vec3,
   vec4,
 } from 'three/tsl'
 import { expandFatLineClip } from './fatLine.js'
@@ -20,12 +13,6 @@ import { sdSegment2D } from './sdf.js'
 
 /** X / Y / Z colors of axes and of the move gizmo's arrows. */
 export const AXIS_COLORS = {x: 0xff3352, y: 0x8bdc00, z: 0x2890ff} as const
-
-/** Foreshortening ratio below which an arrow is hidden (see `arrowFade`). */
-export const ARROW_FADE_START = 0.15
-
-/** Foreshortening ratio above which an arrow is fully shown (see `arrowFade`). */
-export const ARROW_FADE_END = 0.35
 
 /**
  * Arrow dimensions in pixels: CSS pixels on the CPU, physical pixels in shaders. Shapes passed to the shader functions
@@ -61,35 +48,11 @@ export function arrowForeshortening(camera: Camera, start: Vector3, end: Vector3
   return _ray.cross(_direction).length()
 }
 
-/** Arrow opacity from its foreshortening ratio: smoothstep from `fadeStart` to `fadeEnd`; `fadeEnd <= 0` turns fading off. */
-export function arrowFade(ratio: number, fadeStart = ARROW_FADE_START, fadeEnd = ARROW_FADE_END): number {
-  if (fadeEnd <= 0) return 1
-  const t = Math.min(Math.max((ratio - fadeStart) / Math.max(fadeEnd - fadeStart, 1e-6), 0), 1)
-  return t * t * (3 - 2 * t)
-}
-
-/** Shader `arrowForeshortening` from world-space endpoints, for the camera being drawn. */
-export function arrowForeshorteningNode(worldStart: Node<'vec3'>, worldEnd: Node<'vec3'>): Node<'float'> {
-  const viewStart = cameraViewMatrix.mul(vec4(worldStart, 1.0)).xyz
-  const viewDelta = cameraViewMatrix.mul(vec4(worldEnd.sub(worldStart), 0.0)).xyz
-  // The projection's [3][3] is 1 for orthographic cameras, 0 for perspective ones.
-  const isOrthographic = cameraProjectionMatrix.mul(vec4(0.0, 0.0, 0.0, 1.0)).w.greaterThan(0.5)
-  const ray = select(isOrthographic, vec3(0.0, 0.0, 1.0), normalize(viewStart))
-  const direction = viewDelta.div(max(length(viewDelta), float(1e-9)))
-  return length(cross(direction, ray))
-}
-
-/** Shader `arrowFade`. */
-export function arrowFadeNode(ratio: Node<'float'>, fadeStart: Node<'float'>, fadeEnd: Node<'float'>): Node<'float'> {
-  const t = clamp(ratio.sub(fadeStart).div(max(fadeEnd.sub(fadeStart), float(1e-6))), 0.0, 1.0)
-  return select(fadeEnd.lessThanEqual(0.0), float(1.0), t.mul(t).mul(float(3.0).sub(t.mul(2.0))))
-}
-
 /**
  * Screen-expands the one quad that draws an arrow from clip-space `clipStart` to `clipEnd` (fat-line base geometry
- * `end` / `side`), wide enough for the head plus `paddingPx` (outline, hit band). Clips at the near plane and applies
- * the gaps like `expandFatLineClip`, whose `perpW` / `alongW` / `segLen` / `depthData` it returns for `arrowDistance`
- * and `fatLineDepth`. Hidden when the trimmed arrow is no longer than its head.
+ * `end` / `side`), wide enough for the head plus `paddingPx` (outline). Clips at the near plane and applies
+ * the gaps like `expandFatLineClip`, whose `perpW` / `alongW` / `segLen` / `clipW` it returns for `arrowDistance`.
+ * Hidden when the trimmed arrow is no longer than its head.
  */
 export function expandArrowClip(
   clipStart: Node<'vec4'>,

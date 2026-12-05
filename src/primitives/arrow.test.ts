@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { Color, Matrix4, OrthographicCamera, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three/webgpu'
+import { Color, OrthographicCamera, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { getRenderer, readback } from '../test/renderer.js'
-import { AXIS_COLORS, arrowFade, arrowForeshortening, arrowScreenDistance } from './arrow.js'
+import { arrowForeshortening, arrowScreenDistance } from './arrow.js'
 import { ArrowMesh, DiscMesh } from './shapeMeshes.js'
 
 function perspectiveAt(z: number) {
@@ -26,14 +26,6 @@ describe('arrow primitive', () => {
     ortho.updateMatrixWorld()
     expect(arrowForeshortening(ortho, new Vector3(5, 0, 0), new Vector3(5, 0, 1))).toBeCloseTo(0, 6)
     expect(arrowForeshortening(ortho, new Vector3(5, 0, 0), new Vector3(6, 0, 0))).toBeCloseTo(1, 6)
-  })
-
-  it('fades with smoothstep over the foreshortening ratio, off when the end is 0', () => {
-    expect(arrowFade(0.1)).toBe(0)
-    expect(arrowFade(0.25)).toBeCloseTo(0.5, 6)
-    expect(arrowFade(0.5)).toBe(1)
-    expect(arrowFade(0.3, 0.2, 0.4)).toBeCloseTo(0.5, 6)
-    expect(arrowFade(0.01, 0, 0)).toBe(1)
   })
 
   it('mirrors the shader distance on screen: shaft, head, gaps, hidden when shorter than the head', () => {
@@ -61,7 +53,7 @@ describe('arrow primitive', () => {
     expect(arrowScreenDistance(50, 3, start, end, headless)).toBeCloseTo(2, 6)
   })
 
-  it('ArrowMesh writes arrows and axes into its instances', () => {
+  it('ArrowMesh writes arrows into its instances', () => {
     const mesh = new ArrowMesh(4)
     expect(mesh.count).toBe(4)
     mesh.setArrow(1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), new Color(0.25, 0.5, 0.75), 0.5)
@@ -71,19 +63,6 @@ describe('arrow primitive', () => {
     expect(Array.from(start.slice(3, 6))).toEqual([1, 2, 3])
     expect(Array.from(end.slice(3, 6))).toEqual([4, 5, 6])
     expect(Array.from(color.slice(4, 8))).toEqual([0.25, 0.5, 0.75, 0.5])
-
-    // Unit axes from the matrix position and rotation, scale ignored, `size` long.
-    const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
-    mesh.setAxes(1, new Matrix4().compose(new Vector3(1, 2, 3), rotation, new Vector3(2, 2, 2)), 0.5)
-    const near = (values: ArrayLike<number>, offset: number) => Array.from(values).slice(offset, offset + 3).map(v => Math.round(v * 1e6) / 1e6)
-    for (const i of [1, 2, 3]) expect(near(start, i * 3)).toEqual([1, 2, 3])
-    expect(near(end, 3)).toEqual([1, 2.5, 3])
-    expect(near(end, 6)).toEqual([0.5, 2, 3])
-    expect(near(end, 9)).toEqual([1, 2, 3.5])
-    const axisColors = [AXIS_COLORS.x, AXIS_COLORS.y, AXIS_COLORS.z].map(hex => new Color(hex))
-    for (const [i, axisColor] of axisColors.entries()) {
-      expect(Array.from(color.slice((i + 1) * 4, (i + 2) * 4))).toEqual([axisColor.r, axisColor.g, axisColor.b, 1].map(Math.fround))
-    }
   })
 
   it('DiscMesh writes discs into its instances', () => {
@@ -100,8 +79,8 @@ describe('arrow primitive', () => {
     camera.position.set(0, 0, 10)
     camera.updateMatrixWorld()
     const shape = {shaftHalfWidth: 1, headLength: 20, headHalfWidth: 6, startGap: 14}
-    const arrows = new ArrowMesh(1, {...shape, depthTest: false, outlineWidth: 1})
-    const discs = new DiscMesh(1, {radius: 7, depthTest: false})
+    const arrows = new ArrowMesh(1, {...shape, outlineWidth: 1})
+    const discs = new DiscMesh(1, {radius: 7})
     const arrowStart = new Vector3(-60, 0, 0)
     const arrowEnd = new Vector3(20, 0, 0)
     const discCenter = new Vector3(45, 0, 0)
