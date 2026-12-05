@@ -19,4 +19,3 @@ export declare class ControlsHelper extends ControlsBase {
     dispose(): void;
     decomposeMatrices(): void;
 }
-//# sourceMappingURL=ControlsHelper.d.ts.map

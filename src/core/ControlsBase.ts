@@ -26,6 +26,8 @@ export interface ControlsEventMap extends Object3DEventMap {
   selectend: object;
   controllermove: object;
   transform: object;
+  // Dispatched by `observeProperty` for every observed property, e.g. "enabled-changed".
+  [changed: `${string}-changed`]: { property: string; value: any; oldValue: any };
 }
 
 export interface ControlsEvent extends BaseEvent {
@@ -87,7 +89,7 @@ export class ControlsBase extends Object3D<ControlsEventMap> {
       handler && handler(event.value, event.oldValue);
     }
   }
-  dispatchEvent(event: ControlsEvent) {
+  override dispatchEvent(event: ControlsEvent) {
     const type = event.type;
     if (!this._eventTimeout[type]) {
       super.dispatchEvent(event as any);
@@ -125,7 +127,7 @@ export class ControlsBase extends Object3D<ControlsEventMap> {
       this.stopAnimation(this._animations[i]);
     }
   }
-  dispose() {
+  override dispose() {
     if (this.parent) this.parent.remove(this);
     this.stopAllAnimations();
     this.dispatchEvent({ type: 'dispose'});
@@ -142,7 +144,7 @@ export class ControlsBase extends Object3D<ControlsEventMap> {
       this.eye.copy(this.cameraOffset).normalize();
     }
   }
-  updateMatrixWorld() {
+  override updateMatrixWorld() {
     super.updateMatrixWorld();
     this.decomposeMatrices();
     // TODO: investigate why is this necessary.

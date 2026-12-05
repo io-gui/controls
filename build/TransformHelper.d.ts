@@ -35,4 +35,3 @@ export declare class TransformHelper extends ControlsHelper {
     _animate(timestep: number): void;
     updateMatrixWorld(): void;
 }
-//# sourceMappingURL=TransformHelper.d.ts.map

@@ -23,7 +23,7 @@ export class DragControls extends ControlsInteractive {
    });
   }
 
-  onTrackedPointerHover(pointer: PointerTracker): void {
+  override onTrackedPointerHover(pointer: PointerTracker): void {
     const id = String(pointer.pointerId);
     _intersections = pointer.intersectObjects(this.objects);
     const _hoveredObject = _hoveredObjects[id];
@@ -42,7 +42,7 @@ export class DragControls extends ControlsInteractive {
     }
   }
 
-  onTrackedPointerDown(pointer: PointerTracker): void {
+  override onTrackedPointerDown(pointer: PointerTracker): void {
     const id = String(pointer.pointerId);
     this.domElement.style.cursor = 'move';
     _intersections = pointer.intersectObjects(this.objects);
@@ -55,7 +55,7 @@ export class DragControls extends ControlsInteractive {
     }
   }
 
-  onTrackedPointerMove(pointer: PointerTracker): void {
+  override onTrackedPointerMove(pointer: PointerTracker): void {
     const id = String(pointer.pointerId);
     const _selectedObject = _selectedObjects[id];
     if (_selectedObject) {
@@ -66,7 +66,7 @@ export class DragControls extends ControlsInteractive {
     }
   }
 
-  onTrackedPointerUp(pointer: PointerTracker, pointers: PointerTracker[]): void {
+  override onTrackedPointerUp(pointer: PointerTracker, pointers: PointerTracker[]): void {
     const id = String(pointer.pointerId);
     for (const idx in _selectedObjects) {
       if (id === idx) {

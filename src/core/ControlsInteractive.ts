@@ -1,6 +1,6 @@
-import { Plane, Object3D, WebXRManager, WebGLRenderer } from 'three';
+import { Plane, WebXRManager, WebGLRenderer, XRTargetRaySpace } from 'three';
 import { PointerTracker, CenterPointerTracker } from './Pointers.js';
-import { ControlsBase, Callback, AnyCameraType, ControlsEvent } from './ControlsBase.js';
+import { ControlsBase, Callback, AnyCameraType, ControlsEventMap } from './ControlsBase.js';
 
 const INERTIA_TIME_THRESHOLD = 100;
 const INERTIA_MOVEMENT_THRESHOLD = 0.01;
@@ -41,7 +41,7 @@ export class ControlsInteractive extends ControlsBase {
   private _centerPointer: CenterPointerTracker | null = null;
   private _simulatedPointer: PointerTracker | null = null;
   private _pointers: PointerTracker[] = [];
-  private _xrControllers: Object3D[] = [];
+  private _xrControllers: XRTargetRaySpace[] = [];
   private _xrPointers: PointerTracker[] = [];
   private _keys: number[] = [];
   protected readonly _plane = new Plane();
@@ -148,10 +148,10 @@ export class ControlsInteractive extends ControlsBase {
         this.xr.getController(1)
      ];
       this._xrControllers[0].addEventListener('selectstart', this._onXRControllerDown);
-      this._xrControllers[0].addEventListener('controllermove', this._onXRControllerMove);
+      this._xrControllers[0].addEventListener('move', this._onXRControllerMove);
       this._xrControllers[0].addEventListener('selectend', this._onXRControllerUp);
       this._xrControllers[1].addEventListener('selectstart', this._onXRControllerDown);
-      this._xrControllers[1].addEventListener('controllermove', this._onXRControllerMove);
+      this._xrControllers[1].addEventListener('move', this._onXRControllerMove);
       this._xrControllers[1].addEventListener('selectend', this._onXRControllerUp);
 
       const event = {
@@ -169,14 +169,14 @@ export class ControlsInteractive extends ControlsBase {
   _disconnectXR() {
     if (this._xrControllers.length) {
       this._xrControllers[0].removeEventListener('selectstart', this._onXRControllerDown);
-      this._xrControllers[0].removeEventListener('controllermove', this._onXRControllerMove);
+      this._xrControllers[0].removeEventListener('move', this._onXRControllerMove);
       this._xrControllers[0].removeEventListener('selectend', this._onXRControllerUp);
       this._xrControllers[1].removeEventListener('selectstart', this._onXRControllerDown);
-      this._xrControllers[1].removeEventListener('controllermove', this._onXRControllerMove);
+      this._xrControllers[1].removeEventListener('move', this._onXRControllerMove);
       this._xrControllers[1].removeEventListener('selectend', this._onXRControllerUp);
     }
   }
-  _onXRControllerMove(controllerEvent: ControlsEvent) {
+  _onXRControllerMove(controllerEvent: { target: XRTargetRaySpace }) {
     const index = this._xrControllers.indexOf(controllerEvent.target);
     const xrPointer = this._xrPointers[index];
     xrPointer.updateByXRController(controllerEvent.target);
@@ -186,26 +186,26 @@ export class ControlsInteractive extends ControlsBase {
       this.onTrackedPointerHover(xrPointer, [xrPointer]);
     }
   }
-  _onXRControllerDown(controllerEvent: ControlsEvent) {
+  _onXRControllerDown(controllerEvent: { target: XRTargetRaySpace }) {
     const index = this._xrControllers.indexOf(controllerEvent.target);
     const xrPointer = this._xrPointers[index];
     xrPointer.buttons = 1;
     xrPointer.setByXRController(controllerEvent.target);
     this.onTrackedPointerDown(xrPointer, [xrPointer]);
   }
-  _onXRControllerUp(controllerEvent: ControlsEvent) {
+  _onXRControllerUp(controllerEvent: { target: XRTargetRaySpace }) {
     const index = this._xrControllers.indexOf(controllerEvent.target);
     const xrPointer = this._xrPointers[index];
     xrPointer.buttons = 0;
     this.onTrackedPointerUp(xrPointer, [xrPointer]);
   }
   // Disables controls and triggers internal _disconnect method to stop animations, diconnects listeners and clears pointer arrays. Dispatches 'dispose' event.
-  dispose() {
+  override dispose() {
     this._disconnect();
     super.dispose();
   }
   // EventDispatcher.addEventListener with added deprecation warnings.
-  addEventListener(type: string, listener: Callback) {
+  override addEventListener(type: string, listener: Callback) {
     if (type === 'enabled') {
       console.warn(`THREE.Controls: "enabled" event is now "enabled-changed"!`);
       type = 'enabled-changed';
@@ -214,7 +214,7 @@ export class ControlsInteractive extends ControlsBase {
       console.warn(`THREE.Controls: "disabled" event is now "enabled-changed"!`);
       type = 'enabled-changed';
     }
-    super.addEventListener(type, listener);
+    super.addEventListener(type as Extract<keyof ControlsEventMap, string>, listener);
   }
   // Internal event handlers
   _preventDefault(event: Event) {

@@ -498,5 +498,3 @@ class OrbitControls extends ControlsCamera {
 }
 
 export { OrbitControls };
-
-//# sourceMappingURL=OrbitControls.js.map

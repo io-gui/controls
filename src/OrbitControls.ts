@@ -97,7 +97,7 @@ class OrbitControls extends ControlsCamera {
 
   // Deprecated event warning
 
-  addEventListener(type: string, listener: Callback): void {
+  override addEventListener(type: string, listener: Callback): void {
     if (type === 'cancel') {
       console.warn(`THREE.OrbitControls: "cancel" event is deprecated. Use "enabled-changed" event instead.`);
       type = 'enabled-changed';
@@ -107,12 +107,12 @@ class OrbitControls extends ControlsCamera {
 
   // Event handlers
 
-  _onContextMenu(event: Event) {
+  override _onContextMenu(event: Event) {
     super._onContextMenu(event);
     event.preventDefault();
   }
 
-  _onWheel(event: WheelEvent) {
+  override _onWheel(event: WheelEvent) {
     super._onWheel(event);
     // TODO: test with inerial movement
     if (this.enableZoom === false) return;
@@ -121,7 +121,7 @@ class OrbitControls extends ControlsCamera {
     this._applyDollyMovement(event.deltaY);
   }
 
-  _onKeyDown(event: KeyboardEvent) {
+  override _onKeyDown(event: KeyboardEvent) {
     super._onKeyDown(event);
     if (this.enableKeys === false || this.enablePan === false) return;
     const code = Number(event.code);
@@ -147,14 +147,14 @@ class OrbitControls extends ControlsCamera {
 
   // Tracked pointer handlers
 
-  onTrackedPointerDown(pointer: PointerTracker, pointers: PointerTracker[]): void {
+  override onTrackedPointerDown(pointer: PointerTracker, pointers: PointerTracker[]): void {
     if (pointers.length === 1) {
       this.dispatchEvent({ type: 'start'});
       // this.saveCameraState();
     }
   }
 
-  onTrackedPointerMove(pointer: PointerTracker, pointers: PointerTracker[], center: PointerTracker): void {
+  override onTrackedPointerMove(pointer: PointerTracker, pointers: PointerTracker[], center: PointerTracker): void {
     let button = -1;
     this._interacting = !pointer.isSimulated;
     switch (pointers.length) {
@@ -200,7 +200,7 @@ class OrbitControls extends ControlsCamera {
     }
   }
 
-  onTrackedPointerUp(pointer: PointerTracker, pointers: PointerTracker[]): void {
+  override onTrackedPointerUp(pointer: PointerTracker, pointers: PointerTracker[]): void {
     if (pointers.length === 0) {
       this.dispatchEvent({type: 'end'});
       this._interacting = false;

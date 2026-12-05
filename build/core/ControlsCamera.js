@@ -151,5 +151,3 @@ class CameraState {
 	}
 
 }
-
-//# sourceMappingURL=ControlsCamera.js.map

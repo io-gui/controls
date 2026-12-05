@@ -185,10 +185,10 @@ export class ControlsInteractive extends ControlsBase {
 			];
 
 			this._xrControllers[ 0 ].addEventListener( 'selectstart', this._onXRControllerDown );
-			this._xrControllers[ 0 ].addEventListener( 'controllermove', this._onXRControllerMove );
+			this._xrControllers[ 0 ].addEventListener( 'move', this._onXRControllerMove );
 			this._xrControllers[ 0 ].addEventListener( 'selectend', this._onXRControllerUp );
 			this._xrControllers[ 1 ].addEventListener( 'selectstart', this._onXRControllerDown );
-			this._xrControllers[ 1 ].addEventListener( 'controllermove', this._onXRControllerMove );
+			this._xrControllers[ 1 ].addEventListener( 'move', this._onXRControllerMove );
 			this._xrControllers[ 1 ].addEventListener( 'selectend', this._onXRControllerUp );
 
 			const event = {
@@ -211,10 +211,10 @@ export class ControlsInteractive extends ControlsBase {
 		if ( this._xrControllers.length ) {
 
 			this._xrControllers[ 0 ].removeEventListener( 'selectstart', this._onXRControllerDown );
-			this._xrControllers[ 0 ].removeEventListener( 'controllermove', this._onXRControllerMove );
+			this._xrControllers[ 0 ].removeEventListener( 'move', this._onXRControllerMove );
 			this._xrControllers[ 0 ].removeEventListener( 'selectend', this._onXRControllerUp );
 			this._xrControllers[ 1 ].removeEventListener( 'selectstart', this._onXRControllerDown );
-			this._xrControllers[ 1 ].removeEventListener( 'controllermove', this._onXRControllerMove );
+			this._xrControllers[ 1 ].removeEventListener( 'move', this._onXRControllerMove );
 			this._xrControllers[ 1 ].removeEventListener( 'selectend', this._onXRControllerUp );
 
 		}
@@ -533,5 +533,3 @@ export class ControlsInteractive extends ControlsBase {
 	onTrackedDrop( _pointer, _pointers ) { }
 
 }
-
-//# sourceMappingURL=ControlsInteractive.js.map

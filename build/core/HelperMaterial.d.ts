@@ -32,4 +32,3 @@ export declare class HelperMaterial extends ShaderMaterial {
     });
     changed(): void;
 }
-//# sourceMappingURL=HelperMaterial.d.ts.map

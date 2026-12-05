@@ -349,7 +349,7 @@ export class CenterPointerTracker extends PointerTracker {
       }
    });
   }
-  projectOnPlane(plane: Plane, minGrazingAngle?: number): Pointer3D {
+  override projectOnPlane(plane: Plane, minGrazingAngle?: number): Pointer3D {
     this._projected.set(0, 0, 0);
     for (let i = 0; i < this._pointers.length; i++) {
       const projected = this._pointers[i].projectOnPlane(plane, minGrazingAngle);

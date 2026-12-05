@@ -1139,5 +1139,3 @@ export class TransformHelper extends ControlsHelper {
 	}
 
 }
-
-//# sourceMappingURL=TransformHelper.js.map

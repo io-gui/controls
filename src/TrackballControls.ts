@@ -52,12 +52,12 @@ class TrackballControls extends ControlsCamera {
 
   // Event handlers
 
-  _onContextMenu(event: Event) {
+  override _onContextMenu(event: Event) {
     super._onContextMenu(event);
     event.preventDefault();
   }
 
-  _onWheel(event: WheelEvent) {
+  override _onWheel(event: WheelEvent) {
     super._onWheel(event);
     if (this.noZoom === true) return;
     event.preventDefault();
@@ -80,13 +80,13 @@ class TrackballControls extends ControlsCamera {
 
   // Tracked pointer handlers
 
-  onTrackedPointerDown(pointer: PointerTracker, pointers: PointerTracker[]): void {
+  override onTrackedPointerDown(pointer: PointerTracker, pointers: PointerTracker[]): void {
     if (pointers.length === 1) {
       this.dispatchEvent({ type: 'start'});
     }
   }
 
-  onTrackedPointerMove(pointer: PointerTracker, pointers: PointerTracker[]): void {
+  override onTrackedPointerMove(pointer: PointerTracker, pointers: PointerTracker[]): void {
     this._rotationMagnitude.set(0, 0);
     this._zoomMagnitude.set(0, 0);
     this._panMagnitude.set(0, 0, 0);
@@ -165,13 +165,13 @@ class TrackballControls extends ControlsCamera {
     this.dispatchEvent({ type: 'change'});
   }
 
-  onTrackedPointerUp(pointer: PointerTracker, pointers: PointerTracker[]): void {
+  override onTrackedPointerUp(pointer: PointerTracker, pointers: PointerTracker[]): void {
     if (pointers.length === 0) {
       this.dispatchEvent({ type: 'end'});
     }
   }
 
-  onTrackedKeyChange(code: number, codes: number[]): void {
+  override onTrackedKeyChange(code: number, codes: number[]): void {
     if (codes.length > 0) {
       if (codes[0] === this.keys[STATE.ROTATE] && ! this.noRotate) {
         this._keyState = STATE.ROTATE;

@@ -1,8 +1,8 @@
-import { IoElement, Register } from 'io-gui';
-import { Scene, PerspectiveCamera, WebGLRenderer, Mesh, SphereGeometry, MeshBasicMaterial } from 'three';
+import { ReactiveElement, Register } from '@io-gui/core';
+import { Scene, PerspectiveCamera, WebGLRenderer } from 'three';
 import { OrbitControls, TransformHelper } from './build/index.js';
 
-export class ThreeControlsDemo extends IoElement {
+export const ThreeControlsDemo = Register(class ThreeControlsDemo extends ReactiveElement {
   static get Style() {
     return /* css */`
       :host {
@@ -17,11 +17,7 @@ export class ThreeControlsDemo extends IoElement {
       }
     `;
   }
-  static get Properties() {
-    return {};
-  }
-  constructor(properties = {}) {
-    super(properties);
+  ready() {
     const scene = new Scene();
 
     const camera = new PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -52,5 +48,4 @@ export class ThreeControlsDemo extends IoElement {
 
     renderer.render(scene, camera);
   }
-}
-Register(ThreeControlsDemo);
+});

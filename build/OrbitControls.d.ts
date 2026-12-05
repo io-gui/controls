@@ -63,4 +63,3 @@ declare class OrbitControls extends ControlsCamera {
     update(): void;
 }
 export { OrbitControls };
-//# sourceMappingURL=OrbitControls.d.ts.map

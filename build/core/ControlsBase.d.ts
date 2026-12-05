@@ -21,6 +21,11 @@ export interface ControlsEventMap extends Object3DEventMap {
     selectend: object;
     controllermove: object;
     transform: object;
+    [changed: `${string}-changed`]: {
+        property: string;
+        value: any;
+        oldValue: any;
+    };
 }
 export interface ControlsEvent extends BaseEvent {
     type: keyof ControlsEventMap;
@@ -60,4 +65,3 @@ export declare class ControlsBase extends Object3D<ControlsEventMap> {
     decomposeMatrices(): void;
     updateMatrixWorld(): void;
 }
-//# sourceMappingURL=ControlsBase.d.ts.map

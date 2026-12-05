@@ -140,5 +140,3 @@ export class DragControls extends ControlsInteractive {
 	}
 
 }
-
-//# sourceMappingURL=DragControls.js.map

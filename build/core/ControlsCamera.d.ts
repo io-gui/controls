@@ -12,4 +12,3 @@ export declare class ControlsCamera extends ControlsInteractive {
     saveState(): void;
     reset(): void;
 }
-//# sourceMappingURL=ControlsCamera.d.ts.map

@@ -7,6 +7,12 @@ export const resolveConfig = {
       find: /^\.\/build\/(.*)\.js$/,
       replacement: new URL('./src/$1.ts', import.meta.url).pathname,
     },
+    // @io-gui/core is linked to a local io checkout (see pnpm.overrides); serve its sources so the demo
+    // doesn't depend on io's dist being built and up to date.
+    {
+      find: /^@io-gui\/core$/,
+      replacement: new URL('./node_modules/@io-gui/core/src/index.ts', import.meta.url).pathname,
+    },
   ],
 }
 

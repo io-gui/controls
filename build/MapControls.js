@@ -19,5 +19,3 @@ export class MapControls extends OrbitControls {
 	touches = { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE };
 
 }
-
-//# sourceMappingURL=MapControls.js.map

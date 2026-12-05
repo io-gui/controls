@@ -8,7 +8,7 @@ const STATES = new WeakMap();
  * `ControlsCamera`: Generic superclass for interactive camera controls.
  */
 export class ControlsCamera extends ControlsInteractive {
-  frustumCulled = false;
+  override frustumCulled = false;
   constructor(camera: AnyCameraType, domElement: HTMLElement) {
     super(camera, domElement);
     Object.defineProperty(this, 'camera', {

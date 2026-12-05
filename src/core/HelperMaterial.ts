@@ -15,17 +15,17 @@ export const colors = {
 };
 
 export class HelperMaterial extends ShaderMaterial {
-  depthTest = false;
-  depthWrite = false;
-  transparent = true;
-  side: Side = DoubleSide;
-  fog = false;
-  toneMapped = false;
-  linewidth = 1;
+  override depthTest = false;
+  override depthWrite = false;
+  override transparent = true;
+  override side: Side = DoubleSide;
+  override fog = false;
+  override toneMapped = false;
+  override linewidth = 1;
   color = new Color();
-  opacity = 1;
+  override opacity = 1;
   highlight = 1;
-  dithering = false;
+  override dithering = false;
   constructor(props = { color: new Color(0xffffff), opacity: 1, depthBias: 0, highlight: 0}) {
     super();
 

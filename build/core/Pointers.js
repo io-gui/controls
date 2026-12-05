@@ -497,5 +497,3 @@ export class CenterPointerTracker extends PointerTracker {
 	}
 
 }
-
-//# sourceMappingURL=Pointers.js.map

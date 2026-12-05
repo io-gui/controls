@@ -38,4 +38,3 @@ declare class TrackballControls extends ControlsCamera {
     handleResize(): void;
 }
 export { TrackballControls };
-//# sourceMappingURL=TrackballControls.d.ts.map

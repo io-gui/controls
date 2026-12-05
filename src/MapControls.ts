@@ -10,9 +10,9 @@ import { OrbitControls } from './OrbitControls.js';
 //    Pan - left mouse, or arrow keys / touch: one-finger move
 
 export class MapControls extends OrbitControls {
-  screenSpacePanning = false; // pan orthogonal to world-space direction camera.up
+  override screenSpacePanning = false; // pan orthogonal to world-space direction camera.up
   // Mouse buttons
-  mouseButtons = {LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE};
+  override mouseButtons = {LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE};
   // Touch fingers // TODO: deprecate touches.ONE
-  touches = {ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE};
+  override touches = {ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE};
 }

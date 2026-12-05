@@ -273,5 +273,3 @@ class TrackballControls extends ControlsCamera {
 }
 
 export { TrackballControls };
-
-//# sourceMappingURL=TrackballControls.js.map

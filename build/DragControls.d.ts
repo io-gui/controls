@@ -13,4 +13,3 @@ export declare class DragControls extends ControlsInteractive {
     activate(): void;
     deactivate(): void;
 }
-//# sourceMappingURL=DragControls.d.ts.map

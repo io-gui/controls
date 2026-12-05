@@ -62,14 +62,14 @@ export class ControlsHelper extends ControlsBase {
       }
     }
   }
-  dispose() {
+  override dispose() {
     super.dispose();
     this.traverse(child => {
       if ((child as Mesh).material) ((child as Mesh).material as Material).dispose();
       if ((child as Mesh).geometry) (child as Mesh).geometry.dispose();
    });
   }
-  decomposeMatrices() {
+  override decomposeMatrices() {
     super.decomposeMatrices();
     const camera = this.camera;
     this.sizeAttenuation = 1;

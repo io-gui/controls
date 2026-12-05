@@ -5,4 +5,3 @@ export * from './OrbitControls.js';
 export * from './TrackballControls.js';
 export * from './TransformControls.js';
 export * from './TransformHelper.js';
-//# sourceMappingURL=index.d.ts.map

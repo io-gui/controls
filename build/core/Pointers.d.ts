@@ -92,4 +92,3 @@ export declare class CenterPointerTracker extends PointerTracker {
     updateCenter(pointers: PointerTracker[]): void;
 }
 export {};
-//# sourceMappingURL=Pointers.d.ts.map

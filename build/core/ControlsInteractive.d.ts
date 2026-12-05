@@ -1,6 +1,6 @@
-import { Plane, WebXRManager } from 'three';
+import { Plane, WebXRManager, XRTargetRaySpace } from 'three';
 import { PointerTracker, CenterPointerTracker } from './Pointers.js';
-import { ControlsBase, Callback, AnyCameraType, ControlsEvent } from './ControlsBase.js';
+import { ControlsBase, Callback, AnyCameraType } from './ControlsBase.js';
 /**
  * `ControlsInteractive`: Generic class for interactive threejs viewport controls. It solves some of the most common and complex problems in threejs control designs.
  *
@@ -52,9 +52,15 @@ export declare class ControlsInteractive extends ControlsBase {
     _disconnect(): void;
     _connectXR(): void;
     _disconnectXR(): void;
-    _onXRControllerMove(controllerEvent: ControlsEvent): void;
-    _onXRControllerDown(controllerEvent: ControlsEvent): void;
-    _onXRControllerUp(controllerEvent: ControlsEvent): void;
+    _onXRControllerMove(controllerEvent: {
+        target: XRTargetRaySpace;
+    }): void;
+    _onXRControllerDown(controllerEvent: {
+        target: XRTargetRaySpace;
+    }): void;
+    _onXRControllerUp(controllerEvent: {
+        target: XRTargetRaySpace;
+    }): void;
     dispose(): void;
     addEventListener(type: string, listener: Callback): void;
     _preventDefault(event: Event): void;
@@ -79,4 +85,3 @@ export declare class ControlsInteractive extends ControlsBase {
     onTrackedDragOver(_pointer: PointerTracker, _pointers: PointerTracker[]): void;
     onTrackedDrop(_pointer: PointerTracker, _pointers: PointerTracker[]): void;
 }
-//# sourceMappingURL=ControlsInteractive.d.ts.map

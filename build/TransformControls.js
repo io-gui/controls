@@ -875,5 +875,3 @@ class TransformControls extends ControlsInteractive {
 }
 
 export { TransformControls };
-
-//# sourceMappingURL=TransformControls.js.map

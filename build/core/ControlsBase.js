@@ -291,5 +291,3 @@ class AnimationManager {
 
 // Singleton animation manager.
 const AnimationManagerSingleton = new AnimationManager();
-
-//# sourceMappingURL=ControlsBase.js.map

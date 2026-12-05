@@ -91,4 +91,3 @@ declare class TransformControls extends ControlsInteractive {
     addEventListener(type: string, listener: (event: Event) => void): void;
 }
 export { TransformControls };
-//# sourceMappingURL=TransformControls.d.ts.map

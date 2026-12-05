@@ -110,5 +110,3 @@ export class HelperMaterial extends ShaderMaterial {
 	}
 
 }
-
-//# sourceMappingURL=HelperMaterial.js.map

@@ -150,7 +150,7 @@ class TransformControls extends ControlsInteractive {
     this._cameraHelpers.set(camera, helper);
     return helper;
   }
-  dispose() {
+  override dispose() {
     super.dispose();
     this._cameraHelpers.forEach(helper => {
       helper.dispose();
@@ -166,7 +166,7 @@ class TransformControls extends ControlsInteractive {
     }
     return this._viewportEye;
   }
-  decomposeMatrices() {
+  override decomposeMatrices() {
     super.decomposeMatrices();
     if (this.object) {
       this.object.updateMatrixWorld();
@@ -188,7 +188,7 @@ class TransformControls extends ControlsInteractive {
     this.position.copy(this._worldPosition);
     this.quaternion.copy(this.space === 'local' ? this._worldQuaternion : this._identityQuaternion);
   }
-  changed() {
+  override changed() {
     this._cameraHelpers.forEach(helper => {
       helper.space = this.space;
       helper.showX = this.showX;
@@ -250,7 +250,7 @@ class TransformControls extends ControlsInteractive {
     return this._normalVector;
   }
 
-  onTrackedPointerHover(pointer: PointerTracker): void {
+  override onTrackedPointerHover(pointer: PointerTracker): void {
     if (!this.object || this.active === true) return;
 
     const camera = (this.xr && this.xr.isPresenting) ? this.camera : pointer.camera;
@@ -270,7 +270,7 @@ class TransformControls extends ControlsInteractive {
     }
   }
 
-  onTrackedPointerDown(pointer: PointerTracker): void {
+  override onTrackedPointerDown(pointer: PointerTracker): void {
     // TODO: Unhack! This enables axis reset/interrupt when simulated pointer is driving gesture with inertia.
     this.activeAxis = '';
     // TODO: consider triggering hover from Controls.js
@@ -338,7 +338,7 @@ class TransformControls extends ControlsInteractive {
     }
   }
 
-  onTrackedPointerMove(pointer: PointerTracker): void {
+  override onTrackedPointerMove(pointer: PointerTracker): void {
     const axis = this.activeAxis;
     const mode = this.activeMode;
     const object = this.object;
@@ -527,7 +527,7 @@ class TransformControls extends ControlsInteractive {
 
   }
 
-  onTrackedPointerUp(pointer: PointerTracker): void {
+  override onTrackedPointerUp(pointer: PointerTracker): void {
     if (pointer.button > 0 || !this.object) return;
     if (this.active) {
 
@@ -561,7 +561,7 @@ class TransformControls extends ControlsInteractive {
     this.activeMode = '';
   }
   // Set current object
-  attach(object: Object3D): this {
+  override attach(object: Object3D): this {
     this.object = object;
     this.visible = true;
     this.updateMatrixWorld();
@@ -607,7 +607,7 @@ class TransformControls extends ControlsInteractive {
   update() {
     console.warn('THREE.TransformControls: update function has been deprecated.');
   }
-  addEventListener(type: string, listener: (event: Event) => void): void {
+  override addEventListener(type: string, listener: (event: Event) => void): void {
     if (type === 'mouseDown') {
       console.warn(`You are using deprecated "${type}" event. Use "start" event instead.`);
       super.addEventListener('start', listener);

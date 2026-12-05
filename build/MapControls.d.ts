@@ -12,4 +12,3 @@ export declare class MapControls extends OrbitControls {
         TWO: TOUCH;
     };
 }
-//# sourceMappingURL=MapControls.d.ts.map

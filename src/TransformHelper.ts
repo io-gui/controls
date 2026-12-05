@@ -752,7 +752,7 @@ export class TransformHelper extends ControlsHelper {
     this._animate = this._animate.bind(this);
     this.updateMatrixWorld();
   }
-  changed() {
+  override changed() {
     this.startAnimation(this._animate);
   }
   updateHandle(handle: Mesh): void {
@@ -995,7 +995,7 @@ export class TransformHelper extends ControlsHelper {
     if (!needsUpdate) this.stopAnimation(this._animate);
     if (this.parent) (this.parent as ControlsBase).dispatchEvent({ type: 'change'});
   }
-  updateMatrixWorld() {
+  override updateMatrixWorld() {
     super.updateMatrixWorld();
     for (let i = 0; i < this.children.length; i ++) {
       this.updateHandle(this.children[i] as Mesh);

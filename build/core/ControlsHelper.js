@@ -94,5 +94,3 @@ export class ControlsHelper extends ControlsBase {
 	}
 
 }
-
-//# sourceMappingURL=ControlsHelper.js.map
