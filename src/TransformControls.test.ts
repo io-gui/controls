@@ -1,121 +1,46 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { BufferAttribute, Mesh, Object3D, OrthographicCamera, Quaternion, Scene, Vector3, Vector4 } from 'three/webgpu'
-import { TransformControls, type TransformControlsEventMap, type TransformControlsPointer } from './TransformControls.js'
+import { BufferAttribute, Mesh, Object3D, Quaternion, Vector3, Vector4 } from 'three/webgpu'
+import { TransformControls, type TransformControlsEventMap } from './TransformControls.js'
 import { ACTION_KEY } from './utils/actionKey.js'
 import { gizmoLayout } from './gizmos/transformGizmoShared.js'
+import { at, bookkeeping, clearStages, key, pointer, stage } from './test/controls.js'
 
-const WIDTH = 400
-const HEIGHT = 300
 const LAYOUT = gizmoLayout()
 
-type EventName = keyof TransformControlsEventMap
+afterEach(clearStages)
 
-/** Accessors three defines that `@types/three` leaves undeclared. */
-interface Bookkeeping {
-  worldPosition: Vector3
-  worldQuaternion: Quaternion
-  cameraPosition: Vector3
-  eye: Vector3
-  pointStart: Vector3
-  pointEnd: Vector3
-  rotationAxis: Vector3
-  rotationAngle: number
-}
-
-function bookkeeping(controls: TransformControls) {
-  return controls as unknown as Bookkeeping
-}
-
-const cleanups: (() => void)[] = []
-afterEach(() => {
-  for (const cleanup of cleanups.splice(0)) cleanup()
-})
-
-/** Looks down -Z at the origin, 100 pixels per unit in a 400 x 300 region. */
-function frontCamera() {
-  const camera = new OrthographicCamera(-2, 2, 1.5, -1.5, 0.1, 100)
-  camera.position.set(0, 0, 10)
-  return camera
-}
-
-/** Controls on a 400 x 300 element at the page's top left, attached to an object at the origin of a scene. */
-function setup({attach = true} = {}) {
-  const element = document.createElement('div')
-  element.style.cssText = `position: fixed; left: 0; top: 0; width: ${WIDTH}px; height: ${HEIGHT}px`
-  element.setPointerCapture = () => {}
-  element.releasePointerCapture = () => {}
-  document.body.appendChild(element)
-  const camera = frontCamera()
-  const scene = new Scene()
-  const object = new Object3D()
-  scene.add(object)
-  const controls = new TransformControls(camera, element)
-  scene.add(controls.getHelper())
-  if (attach) controls.attach(object)
-  scene.updateMatrixWorld()
-  cleanups.push(() => {
-    controls.dispose()
-    element.remove()
-  })
-  return {element, camera, scene, object, controls}
-}
-
-/** A pointer at CSS pixels (x, y) of the 400 x 300 region, in NDC. */
-function at(x: number, y: number, button = 0): TransformControlsPointer {
-  return {x: x / WIDTH * 2 - 1, y: 1 - y / HEIGHT * 2, button}
+function setup(options: {attach?: boolean} = {}) {
+  return stage((camera, element) => new TransformControls(camera, element), options)
 }
 
 /** Records the types of the events `controls` dispatches among `names`. */
-function record(controls: TransformControls, names: EventName[]) {
+function record(controls: TransformControls, names: (keyof TransformControlsEventMap)[]) {
   const events: string[] = []
   for (const name of names) controls.addEventListener(name, event => events.push(event.type))
   return events
-}
-
-function pointer(element: HTMLElement, type: string, x: number, y: number, init: PointerEventInit = {}) {
-  element.dispatchEvent(new PointerEvent(type, {
-    clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: 1, ...init,
-  }))
-}
-
-function key(type: 'keydown' | 'keyup', init: KeyboardEventInit) {
-  document.dispatchEvent(new KeyboardEvent(type, init))
 }
 
 /** A point on the X arrow, in the region's CSS pixels. */
 const X_ARROW = [200 + (LAYOUT.translateArrow.start + LAYOUT.translateArrow.end) / 2, 150] as const
 
 describe('TransformControls', () => {
-  it('defines three\'s accessors with its defaults, dispatching `<name>-changed` and `change` on a new value only', () => {
-    const {controls, camera} = setup({attach: false})
-    expect(controls.camera).toBe(camera)
-    expect(controls.object).toBe(undefined)
-    expect([controls.enabled, controls.axis, controls.mode, controls.space, controls.size, controls.dragging]).toEqual([true, null, 'translate', 'world', 1, false])
-    expect([controls.translationSnap, controls.rotationSnap, controls.scaleSnap]).toEqual([null, null, null])
-    expect([controls.showX, controls.showY, controls.showZ, controls.showXY, controls.showYZ, controls.showXZ, controls.showE, controls.showXYZE]).toEqual(Array(8).fill(true))
-    expect([controls.minX, controls.maxX, controls.minY, controls.maxY, controls.minZ, controls.maxZ]).toEqual([-Infinity, Infinity, -Infinity, Infinity, -Infinity, Infinity])
+  it('sets three\'s accessors through its setters, with no `viewport` by default', () => {
+    const {controls} = setup({attach: false})
     expect(controls.viewport).toBe(null)
-    const values: unknown[] = []
-    controls.addEventListener('size-changed', event => values.push(event.value))
-    const events = record(controls, ['size-changed', 'change'])
-    controls.size = 1
-    expect(events).toEqual([])
-    controls.setSize(2)
-    expect(events).toEqual(['size-changed', 'change'])
-    expect(values).toEqual([2])
     controls.setMode('scale')
-    expect(controls.getMode()).toBe('scale')
+    controls.setTranslationSnap(0.5)
+    controls.setRotationSnap(0.1)
+    controls.setScaleSnap(0.2)
+    controls.setSize(2)
+    controls.setSpace('local')
+    expect([controls.getMode(), controls.translationSnap, controls.rotationSnap, controls.scaleSnap, controls.size, controls.space])
+      .toEqual(['scale', 0.5, 0.1, 0.2, 2, 'local'])
   })
 
-  it('shows the helper while attached, the current mode\'s gizmo only, world-aligned under a transformed parent', () => {
-    const {controls, object, scene} = setup({attach: false})
+  it('shows the current mode\'s gizmo only while attached, world-aligned under a transformed parent', () => {
+    const {controls, object, scene} = setup()
     const helper = controls.getHelper()
     const groups = () => helper.children.map(child => child.visible)
-    expect(helper.isTransformControlsRoot).toBe(true)
-    expect(helper.visible).toBe(false)
-    expect(controls.attach(object)).toBe(controls)
-    expect(helper.visible).toBe(true)
-    scene.updateMatrixWorld()
     expect(groups()).toEqual([true, false, false])
     controls.mode = 'rotate'
     scene.updateMatrixWorld()
@@ -127,9 +52,7 @@ describe('TransformControls', () => {
     scene.add(parent)
     scene.updateMatrixWorld()
     expect(helper.matrixWorld.equals(object.matrixWorld)).toBe(true)
-    controls.axis = 'Z'
-    expect(controls.detach()).toBe(controls)
-    expect([controls.object, controls.axis, helper.visible]).toEqual([undefined, null, false])
+    controls.detach()
     scene.updateMatrixWorld()
     expect(groups()).toEqual([false, false, false])
   })
@@ -237,7 +160,7 @@ describe('TransformControls', () => {
     expect(object.position.x).toBeCloseTo(0.2)
   })
 
-  it('drags from DOM pointer events, reading Shift and the action key, and redrags when they change alone', () => {
+  it('drags from DOM pointer events, reading the action key, and redrags when it changes alone', () => {
     const {controls, element, object} = setup()
     const modifier = {key: ACTION_KEY === 'meta' ? 'Meta' : 'Control', ctrlKey: ACTION_KEY === 'ctrl', metaKey: ACTION_KEY === 'meta'}
     pointer(element, 'pointermove', ...X_ARROW, {buttons: 0})
@@ -256,7 +179,7 @@ describe('TransformControls', () => {
     expect(object.position.x).toBeCloseTo(0.33)
   })
 
-  it('cancels a drag on Escape, a right-button chord and a lost pointer, restoring the object', () => {
+  it('cancels a drag on Escape, a right-button chord and a lost pointer, restoring the object (and no menu)', () => {
     const {controls, element, object} = setup()
     const cancels: [string, () => void][] = [
       ['Escape', () => key('keydown', {key: 'Escape'})],
@@ -275,9 +198,28 @@ describe('TransformControls', () => {
       pointer(element, 'pointerup', X_ARROW[0] + 80, 150, {buttons: 0})
       expect(object.position.x, name).toBe(0)
     }
-    const menu = new MouseEvent('contextmenu', {cancelable: true})
-    element.dispatchEvent(menu)
-    expect(menu.defaultPrevented).toBe(false)
+    const menu = () => {
+      const event = new MouseEvent('contextmenu', {cancelable: true})
+      element.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(menu()).toBe(false)
+    // The menu shows as the right button is released (Windows), after the release.
+    pointer(element, 'pointerdown', ...X_ARROW)
+    pointer(element, 'pointermove', X_ARROW[0] + 50, 150, {button: 2, buttons: 3})
+    pointer(element, 'pointerup', X_ARROW[0] + 50, 150, {button: 2, buttons: 1})
+    expect([menu(), menu()]).toEqual([true, false])
+  })
+
+  it('keeps a plane move on a diagonal while Shift is held, pressed with any modifier', () => {
+    const {controls, element, object} = setup()
+    const plane = [200 + (LAYOUT.translatePlane.from + LAYOUT.translatePlane.to) / 2, 150 - (LAYOUT.translatePlane.from + LAYOUT.translatePlane.to) / 2] as const
+    pointer(element, 'pointerdown', ...plane, {altKey: true})
+    expect(controls.axis).toBe('XY')
+    pointer(element, 'pointermove', plane[0] + 40, plane[1] - 10, {shiftKey: true})
+    expect([object.position.x, object.position.y]).toEqual([expect.closeTo(0.25), expect.closeTo(0.25)])
+    key('keyup', {key: 'Shift'})
+    expect([object.position.x, object.position.y]).toEqual([expect.closeTo(0.4), expect.closeTo(0.1)])
   })
 
   it('ignores input while disabled, and after dispose', () => {

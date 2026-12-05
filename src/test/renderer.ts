@@ -1,4 +1,4 @@
-import { RenderTarget, WebGPURenderer, type Camera, type Object3D, Scene } from 'three/webgpu'
+import { RenderTarget, WebGPURenderer, type Camera, type Object3D, Scene, type Vector4 } from 'three/webgpu'
 
 let shared: Promise<WebGPURenderer> | null = null
 
@@ -12,9 +12,10 @@ export function getRenderer() {
   return shared
 }
 
-/** Draws `scene` over black into a `width` x `height` target; returns its RGBA bytes. */
-export async function readback(renderer: WebGPURenderer, scene: Scene | Object3D, camera: Camera, width: number, height = width) {
+/** Draws `scene` over black into a `width` x `height` target, in its `viewport` if given; returns its RGBA bytes. */
+export async function readback(renderer: WebGPURenderer, scene: Scene | Object3D, camera: Camera, width: number, height = width, viewport?: Vector4) {
   const target = new RenderTarget(width, height)
+  if (viewport !== undefined) target.viewport.copy(viewport)
   try {
     renderer.setRenderTarget(target)
     renderer.setClearColor(0x000000, 1)

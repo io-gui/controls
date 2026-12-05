@@ -4,6 +4,11 @@ import { resolveConfig } from './vite.config.ts'
 
 export default defineConfig({
   resolve: resolveConfig,
+  // Optimized in one pass with the tests' three, so three's TransformControls shares its classes (a dep found later
+  // reloads the page mid-run and bundles a second three).
+  optimizeDeps: {
+    include: ['three/webgpu', 'three/addons/controls/TransformControls.js'],
+  },
   test: {
     projects: [
       {

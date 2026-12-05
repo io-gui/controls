@@ -4,28 +4,28 @@ overview: "Turn this repo into a drop-in replacement for three.js r187 Transform
 todos:
   - id: p0-clean
     content: "Create dev from main (all work lands on dev; merge into main only when asked). Delete src/* (OrbitControls, TrackballControls, MapControls, DragControls, TransformControls, TransformHelper, core/*), the io-gui demo (index.js), build/* and eslint.mdcs.js. Keep LICENSE, .editorconfig, .gitattributes."
-    status: pending
+    status: completed
   - id: p0-tooling
     content: "Match io: package.json (pnpm 9.5.0, io scripts incl. test and three:link/unlink, three as peer ^0.187.0 plus dev three/@types/three, io's devDependency versions, exports map; drop @io-gui/core, globals, eslint-config-mdcs, lint:build, pnpm.overrides), tsconfig (io options), eslint.config.js (io's), vite.config.ts (three -> three/webgpu alias, fs.allow for a linked three), vitest.config.ts (Playwright Chromium unit project + typecheck project), .env (gitignored), CI workflow (lint, build, test, bundle)."
-    status: pending
+    status: completed
   - id: p0-agent-docs
     content: "AGENTS.md + CLAUDE.md (commands, conventions, io source map); docs/adr/0001-drop-in-three-transform-controls.md recording the decisions below."
-    status: pending
+    status: completed
   - id: p1-primitives
     content: "Copy io render/primitives (sdf, fatLine, arrow, dither, projected, shapeMeshes), utils/camera (ViewCamera, worldPerPixelAt, projectToPixels) and the action key. Changes: screenSize -> viewportSize in vertex stages, material fog false, no-op raycast. Tests: projected verbatim; arrow + shapeMeshes GPU/CPU readback on a plain WebGPURenderer harness."
-    status: pending
+    status: completed
   - id: p2-gizmos
     content: "Copy tools/gizmos (transformGizmoShared, transformHandles, Translate/Rotate/Scale groups) without the editor: no poll/refresh/project/drawPrepare(ctx), no invoke, no combined mode. Handles carry three's names (X, XY, XYZ, E, XYZE) and operator axes; per-instance colors (setColors); one mutable layout scaled by size; hitTest(x, y). Tests: io's TransformGizmos.test minus combined, plus names, size, show rules."
-    status: pending
+    status: completed
   - id: p3-operators
     content: "Copy tools/operators (transformShared, TransformOperator, Translate/Rotate/Scale) without Operator/Transaction/props/exec. Operations: start, move, modifier refresh, finish, cancel (restore starts) and rebase (reset). Writes go to the object directly; snaps are read live (rotation in radians); min/max clamp after a move; three's bookkeeping props (pointStart/End, rotationAxis/Angle, *Start) are filled."
-    status: pending
+    status: completed
   - id: p4-controls
     content: "TransformControls extends Controls, plus TransformControlsRoot, on the three r187 contract: defineProperty accessors, defaults, events and their order, DOM listeners, getPointer with viewport, pointer* methods, attach/detach/reset/getRaycaster/setters/setColors/dispose. Also: the hit loop from GizmoLayer (nearest, fallback, render-order tie; no modifier filter); drag-time listeners (Escape, modifier keys, contextmenu, pointercancel, right-button chord); layout in root.updateMatrixWorld; a debug size check."
-    status: pending
+    status: completed
   - id: p5-parity
     content: "Parity tests against three's own TransformControls: runtime API (accessors, defaults, prototype methods, Controls base, helper root), type API (keyof both ways, @types minx typo) and event sequences (hover/press/move/release/reset/detach/disabled). Also: drag behavior through the public API, and scene render readback including a viewport sub-rect."
-    status: pending
+    status: completed
   - id: p6-demo
     content: "Vanilla demo: three's misc_controls_transform ported (WebGPURenderer, OrbitControls from three/addons, same keys) with a switch between three's TransformControls and this one; no io imports."
     status: pending
@@ -74,7 +74,7 @@ todos:
 | `tools/gizmos/transformHandles.ts`, `{Translate,Rotate,Scale}GizmoGroup.ts` | `gizmos/` | names, colors, layout; no combined mode |
 | `tools/gizmos/TransformGizmos.test.ts` | `gizmos/` | minus combined cases |
 | `tools/operators/{transformShared,TransformOperator,TranslateOperator,RotateOperator,ScaleOperator}.ts` | `operators/` | without Operator / Transaction |
-| `tools/operators/TransformOperators.test.ts` | `TransformControls.drag.test.ts` | rewritten on the public API |
+| `tools/operators/TransformOperators.test.ts` | `operators/` | without Operator; `TransformControls.drag.test.ts` checks the wiring through the public API |
 | `docs/adr/0035`, `0036`, `0037` | cited by `docs/adr/0001` | not copied |
 
 **Not ported:**
@@ -320,18 +320,20 @@ src/
    - `connect`/`disconnect` listeners and `touchAction`.
 2. **`TransformControls.api.test-d.ts`:** public `keyof` equal both ways to `@types/three`'s (except `minx`/`minX`); method signatures assignable.
 3. **`TransformControls.events.test.ts`:** both implementations dispatch the same event sequences for scripted hover, press, move, release, reset, detach mid-drag and disabled. The axis is set by code and pointers are in NDC, since the layouts differ and can't share coordinates.
-4. **`TransformControls.drag.test.ts`:** from io's operator tests, through the public API, with perspective and orthographic cameras and parented, scaled parents:
-   - move: along an axis, a plane and the view; the grazing bound; Shift diagonal with hysteresis; world snap forward-only; local relative snap; action-key inversion; snap changed mid-drag; min/max;
-   - rotate: dial past half a turn; view ring; trackball speed; snap in radians;
-   - scale: one axis; a plane per axis; Shift proportional; uniform mirror;
-   - cancel by Escape, right button and `pointercancel`, and no context menu after a right-button cancel; `reset()`; `space`; a press holding Alt still grabs.
+4. **`TransformControls.drag.test.ts`:** the wiring, through the public API, on a perspective camera under a moved, turned and doubled parent:
+   - move along an axis, a plane and the view, in either space, with three's bookkeeping;
+   - rotate about a world, local and view axis and by trackball, reporting `rotationAxis` (a world axis) and `rotationAngle`;
+   - scale an axis, a plane and uniformly, in either space, snapped;
+   - `translationSnap` read on every move, inverted by the action key.
+
+   The math stays in **`operators/TransformOperators.test.ts`** (grazing bound, Shift diagonal with hysteresis, world snap forward-only, local relative snap, dial past half a turn, trackball speed, Shift proportional, mirror). **`TransformControls.test.ts`** covers min/max, `reset()`, cancel by Escape, right button and `pointercancel` with no context menu after a right release, Shift and Alt from the DOM, `viewport`.
 5. **`primitives/*.test.ts`:** projected verbatim. Arrow and shape-mesh readback parity runs on `src/test/renderer.ts`: one `WebGPURenderer`, a `RenderTarget`, `readRenderTargetPixelsAsync`; headless Chromium uses the WebGL2 backend, as io's tests do.
 6. **`gizmos/TransformGizmos.test.ts`:** io's, minus combined cases, plus names, size scaling and show rules.
 7. **`TransformControls.render.test.ts`:** the helper, in a user scene drawn by `renderer.render`:
    - lands where `pointerHover` hits (readback);
    - is hidden after `detach`;
    - is unaffected by fog;
-   - draws in a `setViewport` sub-rect with `viewport` set.
+   - draws in a target viewport sub-rect with `viewport` set (`WebGPURenderer` viewports start at the top left, `viewport` at the bottom left).
 
 ## Order
 
