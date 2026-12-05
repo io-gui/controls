@@ -86,11 +86,9 @@ export declare function ellipseDistance(x: number, y: number, ellipse: ScreenEll
 /**
  * Distance in CSS pixels from screen point (`x`, `y`) to the outline of `ellipse`, minus `halfWidth` (a ring's signed
  * distance); with a `cut`, to the kept side only, with round ends at the cut. Behind the cut it is the nearest end or,
- * if nearer, the cut plus `cutHeight` (at most the true distance, exact for a ring seen edge-on: a line from either side).
+ * if nearer, the cut plus `cutHeight`: never nearer than the kept side, and exact for a ring seen edge-on (a line).
  */
 export declare function ringDistance(x: number, y: number, ellipse: ScreenEllipse, halfWidth: number, cut?: ScreenCut): number;
-/** How far in CSS pixels the side of `ellipse` that `cut` keeps rises over the cut's line: its support minus the cut's. */
-export declare function cutHeight(ellipse: ScreenEllipse, cut: ScreenCut): number;
 /** Distance in CSS pixels from screen point (`px`, `py`) to the segment from (`ax`, `ay`) to (`bx`, `by`). */
 export declare function segmentDistance(px: number, py: number, ax: number, ay: number, bx: number, by: number): number;
 /** Signed distance in CSS pixels from screen point (`x`, `y`) to the part of `ellipse` that `sector` covers (`< 0` inside). */

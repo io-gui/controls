@@ -305,7 +305,7 @@ export function ellipseDistance(x: number, y: number, ellipse: ScreenEllipse): n
 /**
  * Distance in CSS pixels from screen point (`x`, `y`) to the outline of `ellipse`, minus `halfWidth` (a ring's signed
  * distance); with a `cut`, to the kept side only, with round ends at the cut. Behind the cut it is the nearest end or,
- * if nearer, the cut plus `cutHeight` (at most the true distance, exact for a ring seen edge-on: a line from either side).
+ * if nearer, the cut plus `cutHeight`: never nearer than the kept side, and exact for a ring seen edge-on (a line).
  */
 export function ringDistance(x: number, y: number, ellipse: ScreenEllipse, halfWidth: number, cut?: ScreenCut): number {
   if (cut && (x - cut.start.x) * cut.normal.x + (y - cut.start.y) * cut.normal.y < 0) {
@@ -317,7 +317,7 @@ export function ringDistance(x: number, y: number, ellipse: ScreenEllipse, halfW
 }
 
 /** How far in CSS pixels the side of `ellipse` that `cut` keeps rises over the cut's line: its support minus the cut's. */
-export function cutHeight(ellipse: ScreenEllipse, cut: ScreenCut): number {
+function cutHeight(ellipse: ScreenEllipse, cut: ScreenCut): number {
   const cos = Math.cos(ellipse.angle)
   const sin = Math.sin(ellipse.angle)
   const {x: nx, y: ny} = cut.normal
