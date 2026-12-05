@@ -169,7 +169,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
   constructor(camera: Camera, domElement: HTMLElement | SVGElement | null = null) {
     super(undefined as unknown as Object3D, domElement)
     const style = this._style
-    this._root = new TransformControlsRoot(this)
+    this._root = new TransformControlsRoot(this, () => this._update())
     this._groups = {translate: new TranslateGizmoGroup(style), rotate: new RotateGizmoGroup(style), scale: new ScaleGizmoGroup(style)}
     for (const mode of MODES) this._root.add(this._groups[mode].object)
     this._rotateOperator = new RotateOperator(style)
@@ -265,7 +265,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
    * Lays the helper out for `camera` (the helper does as it renders): three's bookkeeping (`worldPosition`, `eye`, ...),
    * then the current mode's gizmo, hidden with no object or no region (no `domElement` and no `viewport`).
    */
-  override update() {
+  private _update() {
     const object = this.object as Object3D | undefined
     const camera = this.camera
     if (object !== undefined) {
@@ -282,7 +282,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
 
   pointerHover(pointer: TransformControlsPointer | null) {
     if (this.object === undefined || this.dragging) return
-    this.update()
+    this._update()
     if (pointer !== null) this._setPointer(pointer)
     const group = this._groups[this.mode]
     const handle = group.object.visible ? group.handleAt(this._pointer.x, this._pointer.y) : null
@@ -293,7 +293,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
   pointerDown(pointer: TransformControlsPointer | null) {
     const object = this.object as Object3D | undefined
     if (object === undefined || this.dragging || (pointer !== null && pointer.button !== 0) || this.axis === null) return
-    this.update()
+    this._update()
     if (pointer !== null) this._setPointer(pointer)
     const mode = this.mode
     const group = this._groups[mode]
@@ -615,19 +615,21 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
   }
 }
 
-/** The helper: holds the gizmo, and lays it out (`TransformControls.update`) as the scene updates its matrices. */
+/** The helper: holds the gizmo, and lays it out with `update` as the scene updates its matrices. */
 export class TransformControlsRoot extends Object3D {
   readonly isTransformControlsRoot = true
   controls: TransformControls
+  private readonly _update: () => void
 
-  constructor(controls: TransformControls) {
+  constructor(controls: TransformControls, update: () => void) {
     super()
     this.controls = controls
+    this._update = update
     this.visible = false
   }
 
   override updateMatrixWorld(force?: boolean) {
-    this.controls.update()
+    this._update()
     // Cancels the parent's transform, so the gizmo stays world-aligned.
     if (this.parent) _parentInverse.copy(this.parent.matrixWorld).invert().decompose(this.position, this.quaternion, this.scale)
     super.updateMatrixWorld(force)
