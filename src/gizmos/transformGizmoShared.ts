@@ -317,6 +317,30 @@ export abstract class TransformGizmoGroup<Source = unknown> {
     for (let i = 0; i < order.length; i++) order[i].setRenderOrder(GIZMO_RENDER_ORDER + i)
   }
 
+  /**
+   * The handle at (x, y) in CSS pixels, as last projected: the nearest within `GIZMO_HIT_RADIUS`, the one drawn on top
+   * where they tie (inside both); a fallback only when no other is in range. Null for none.
+   */
+  handleAt(x: number, y: number) {
+    let best: TransformHandle | null = null
+    let bestDistance = GIZMO_HIT_RADIUS
+    let fallback: TransformHandle | null = null
+    let fallbackDistance = GIZMO_HIT_RADIUS
+    for (const handle of this._drawOrder ?? this.handles) {
+      const distance = handle.hitTest(x, y)
+      if (handle.fallback) {
+        if (distance <= fallbackDistance) {
+          fallback = handle
+          fallbackDistance = distance
+        }
+      } else if (distance <= bestDistance) {
+        best = handle
+        bestDistance = distance
+      }
+    }
+    return best ?? fallback
+  }
+
   /** View depth of `point` (larger is nearer). */
   viewDepth(view: TransformGizmoView, point: Vector3) {
     return _point.copy(point).applyMatrix4(view.camera.matrixWorldInverse).z

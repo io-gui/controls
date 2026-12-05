@@ -106,6 +106,26 @@ describe('RotateGizmoGroup', () => {
     group.dispose()
   })
 
+  it('hits the nearest handle in range, the one drawn on top where they tie, the trackball only with nothing else in range', () => {
+    const group = new RotateGizmoGroup(createGizmoStyle())
+    group.layout(frame(frontCamera()))
+    const [, yRing, zRing, viewRing, trackball] = group.handles
+    const drawnAt = (handle: TransformHandle) => {
+      let order = -Infinity
+      handle.object.traverse(object => order = Math.max(order, object.renderOrder))
+      return order
+    }
+    expect(group.handleAt(200 + LAYOUT.viewRingRadius + 3, 150)).toBe(viewRing)
+    // The edge-on Y ring ends on the face-on Z ring.
+    const tieX = 200 + LAYOUT.ringRadius
+    expect(yRing.hitTest(tieX, 150)).toBe(0)
+    expect(zRing.hitTest(tieX, 150)).toBe(0)
+    expect(group.handleAt(tieX, 150)).toBe(drawnAt(yRing) > drawnAt(zRing) ? yRing : zRing)
+    expect(group.handleAt(230, 170)).toBe(trackball)
+    expect(group.handleAt(10, 10)).toBe(null)
+    group.dispose()
+  })
+
   it('dims the other handles while one is hot', () => {
     const group = new RotateGizmoGroup(createGizmoStyle())
     group.layout(frame(perspectiveCamera(new Vector3(3, 4, 6)), group.handles[0]))
