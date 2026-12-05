@@ -82,7 +82,10 @@ Requirements:
    a ring shows its half facing the camera. Here flips have hysteresis and hold during a drag, and a ring is its exact
    projected ellipse, whole only when seen face-on.
 10. **Colors** are io's; `setColors` sets them as in three.
-11. `TransformControlsGizmo` and `TransformControlsPlane` aren't exported.
+11. **Read-only vectors.** `worldPosition`, `worldPositionStart`, `worldQuaternion`, `worldQuaternionStart`,
+    `cameraPosition`, `cameraQuaternion`, `pointStart`, `pointEnd`, `rotationAxis` and `eye` are updated in place;
+    assigning one throws, where three's takes it and never updates it.
+12. `TransformControlsGizmo` and `TransformControlsPlane` aren't exported.
 
 ## Demo
 

@@ -43,13 +43,21 @@ export interface TransformControlsPointer {
   button: number
 }
 
-/** The accessors three defines, in its order: each dispatches `<name>-changed` and `change` when set to a new value. */
+/**
+ * The accessors three defines, in its order: each dispatches `<name>-changed` and `change` when set to a new value, but
+ * `ReadonlyAccessorName`s.
+ */
 type AccessorName =
   | 'camera' | 'object' | 'enabled' | 'axis' | 'mode' | 'translationSnap' | 'rotationSnap' | 'scaleSnap' | 'space' | 'size'
   | 'dragging' | 'showX' | 'showY' | 'showZ' | 'showXY' | 'showYZ' | 'showXZ' | 'showXYZE' | 'showE'
   | 'minX' | 'maxX' | 'minY' | 'maxY' | 'minZ' | 'maxZ'
   | 'worldPosition' | 'worldPositionStart' | 'worldQuaternion' | 'worldQuaternionStart' | 'cameraPosition'
   | 'cameraQuaternion' | 'pointStart' | 'pointEnd' | 'rotationAxis' | 'rotationAngle' | 'eye'
+
+/** Accessors for the vectors three updates in place: read-only here, as three's would take a vector it never updates. */
+type ReadonlyAccessorName =
+  | 'worldPosition' | 'worldPositionStart' | 'worldQuaternion' | 'worldQuaternionStart' | 'cameraPosition'
+  | 'cameraQuaternion' | 'pointStart' | 'pointEnd' | 'rotationAxis' | 'eye'
 
 type AccessorEvents = {[Name in AccessorName as `${Name}-changed`]: {value: unknown}}
 
@@ -79,7 +87,7 @@ const _mouseDownEvent: {type: 'mouseDown'; mode: TransformControlsMode} = {type:
 const _mouseUpEvent: {type: 'mouseUp'; mode: TransformControlsMode} = {type: 'mouseUp', mode: 'translate'}
 
 /** three's `defineProperty`: an accessor on `controls` that dispatches `<name>-changed` and `change` on a new value. */
-function defineProperty(controls: TransformControls, name: AccessorName, defaultValue: unknown) {
+function defineProperty(controls: TransformControls, name: Exclude<AccessorName, ReadonlyAccessorName>, defaultValue: unknown) {
   const dispatcher = controls as unknown as {dispatchEvent(event: {type: string; value?: unknown}): void}
   let value = defaultValue
   Object.defineProperty(controls, name, {
@@ -91,6 +99,11 @@ function defineProperty(controls: TransformControls, name: AccessorName, default
       dispatcher.dispatchEvent(_changeEvent)
     },
   })
+}
+
+/** A read-only accessor on `controls` for `vector`, which it updates in place: assigning one throws. */
+function defineReadonlyProperty(controls: TransformControls, name: ReadonlyAccessorName, vector: Vector3 | Quaternion) {
+  Object.defineProperty(controls, name, {get: () => vector})
 }
 
 /**
@@ -154,7 +167,7 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
   /** The last pointer in CSS pixels in the region, its ray and its modifiers. */
   private readonly _pointer = {x: 0, y: 0, ray: new Ray(), actionKey: false, shift: false}
   private readonly _domPointer: TransformControlsPointer = {x: 0, y: 0, button: 0}
-  // Accessor values three updates in place.
+  // Read-only accessors' values, updated in place.
   private readonly _worldPosition = new Vector3()
   private readonly _worldPositionStart = new Vector3()
   private readonly _worldQuaternion = new Quaternion()
@@ -201,17 +214,17 @@ export class TransformControls extends Controls<TransformControlsEventMap> {
     defineProperty(this, 'maxY', Infinity)
     defineProperty(this, 'minZ', -Infinity)
     defineProperty(this, 'maxZ', Infinity)
-    defineProperty(this, 'worldPosition', this._worldPosition)
-    defineProperty(this, 'worldPositionStart', this._worldPositionStart)
-    defineProperty(this, 'worldQuaternion', this._worldQuaternion)
-    defineProperty(this, 'worldQuaternionStart', this._worldQuaternionStart)
-    defineProperty(this, 'cameraPosition', this._cameraPosition)
-    defineProperty(this, 'cameraQuaternion', this._cameraQuaternion)
-    defineProperty(this, 'pointStart', this._pointStart)
-    defineProperty(this, 'pointEnd', this._pointEnd)
-    defineProperty(this, 'rotationAxis', this._rotationAxis)
+    defineReadonlyProperty(this, 'worldPosition', this._worldPosition)
+    defineReadonlyProperty(this, 'worldPositionStart', this._worldPositionStart)
+    defineReadonlyProperty(this, 'worldQuaternion', this._worldQuaternion)
+    defineReadonlyProperty(this, 'worldQuaternionStart', this._worldQuaternionStart)
+    defineReadonlyProperty(this, 'cameraPosition', this._cameraPosition)
+    defineReadonlyProperty(this, 'cameraQuaternion', this._cameraQuaternion)
+    defineReadonlyProperty(this, 'pointStart', this._pointStart)
+    defineReadonlyProperty(this, 'pointEnd', this._pointEnd)
+    defineReadonlyProperty(this, 'rotationAxis', this._rotationAxis)
     defineProperty(this, 'rotationAngle', 0)
-    defineProperty(this, 'eye', this._eye)
+    defineReadonlyProperty(this, 'eye', this._eye)
 
     if (domElement !== null) this.connect(domElement)
 

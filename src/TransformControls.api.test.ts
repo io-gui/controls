@@ -49,6 +49,12 @@ function values(controls: object) {
   return controls as Record<string, unknown>
 }
 
+/** Accessors for the vectors three updates in place, read-only here. */
+const READ_ONLY = [
+  'worldPosition', 'worldPositionStart', 'worldQuaternion', 'worldQuaternionStart', 'cameraPosition', 'cameraQuaternion',
+  'pointStart', 'pointEnd', 'rotationAxis', 'eye',
+]
+
 describe('TransformControls API, against three\'s', () => {
   it('defines three\'s accessors in its order, with its defaults and bookkeeping', () => {
     const {three, io} = both()
@@ -64,13 +70,13 @@ describe('TransformControls API, against three\'s', () => {
     expect(io).toBeInstanceOf(Controls)
   })
 
-  it('dispatches `<name>-changed` and `change` for each accessor set to a new value, nothing for the same value', () => {
+  it('dispatches `<name>-changed` and `change` for each settable accessor set to a new value, nothing for the same value', () => {
     const {three, io} = both()
     const log = (controls: object) => {
       const events: string[] = []
       const dispatcher = controls as {addEventListener(type: string, listener: (event: {type: string}) => void): void}
       dispatcher.addEventListener('change', event => events.push(event.type))
-      for (const name of accessors(controls)) {
+      for (const name of accessors(controls).filter(name => !READ_ONLY.includes(name))) {
         dispatcher.addEventListener(`${name}-changed`, event => events.push(event.type))
         const value = another(values(controls)[name])
         values(controls)[name] = value
@@ -79,8 +85,17 @@ describe('TransformControls API, against three\'s', () => {
       return events
     }
     const threeEvents = log(three)
-    expect(threeEvents).toHaveLength(72)
+    expect(threeEvents).toHaveLength(52)
     expect(log(io)).toEqual(threeEvents)
+  })
+
+  it('keeps the vectors it updates in place read-only, where three\'s would take one it never updates', () => {
+    const {io} = both()
+    for (const name of READ_ONLY) {
+      const live = values(io)[name]
+      expect(() => void (values(io)[name] = another(live)), name).toThrow(TypeError)
+      expect(values(io)[name], name).toBe(live)
+    }
   })
 
   it('returns three\'s helper root: its fields and methods, hidden until attached and once detached', () => {

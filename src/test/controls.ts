@@ -18,14 +18,14 @@ export const ACTION = {key: ACTION_KEY === 'meta' ? 'Meta' : 'Control', ctrlKey:
 
 /** Accessors three defines that `@types/three` leaves undeclared. */
 export interface Bookkeeping {
-  worldPosition: Vector3
-  worldPositionStart: Vector3
-  worldQuaternion: Quaternion
-  cameraPosition: Vector3
-  eye: Vector3
-  pointStart: Vector3
-  pointEnd: Vector3
-  rotationAxis: Vector3
+  readonly worldPosition: Vector3
+  readonly worldPositionStart: Vector3
+  readonly worldQuaternion: Quaternion
+  readonly cameraPosition: Vector3
+  readonly eye: Vector3
+  readonly pointStart: Vector3
+  readonly pointEnd: Vector3
+  readonly rotationAxis: Vector3
   rotationAngle: number
 }
 
