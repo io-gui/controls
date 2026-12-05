@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { Object3D, Quaternion, Vector3, Vector4 } from 'three/webgpu'
+import { Object3D, Quaternion, Vector3, Vector4, type Mesh } from 'three/webgpu'
 import { TransformControls, type TransformControlsEventMap } from './TransformControls.js'
 import { gizmoLayout } from './gizmos/transformGizmoShared.js'
 import { ACTION, at, bookkeeping, clearStages, key, pointer, SHAFT, stage } from './test/controls.js'
