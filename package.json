@@ -1,25 +1,36 @@
 {
   "name": "io-gui-three-controls",
   "version": "1.2.0-rc2",
+  "description": "Drop-in replacement for three.js TransformControls with io-gui's screen-space gizmos (WebGPURenderer)",
   "type": "module",
   "packageManager": "pnpm@9.5.0",
   "main": "build/index.js",
   "module": "build/index.js",
   "types": "build/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "import": "./build/index.js",
+      "default": "./build/index.js"
+    }
+  },
   "files": [
     "src",
     "build",
-    "LICENSE"
+    "LICENSE",
+    "README.md"
   ],
   "scripts": {
     "dev": "vite",
-    "build": "pnpm lint && pnpm clean && tsc -b && pnpm lint:build",
+    "build": "pnpm lint && pnpm clean && tsc -b",
     "build:watch": "tsc -b -w",
     "bundle": "pnpm build && vite build --config vite.bundle.config.ts",
     "lint": "eslint . --fix",
     "lint:check": "eslint .",
-    "lint:build": "eslint -c ./eslint.mdcs.js build --fix",
-    "clean": "rm -rf build tsconfig.tsbuildinfo"
+    "test": "vitest run",
+    "clean": "rm -rf build tsconfig.tsbuildinfo",
+    "three:link": "ln -sfn ../../three.js node_modules/three && rm -rf node_modules/.vite",
+    "three:unlink": "rm node_modules/three && pnpm install && rm -rf node_modules/.vite"
   },
   "sideEffects": false,
   "repository": {
@@ -29,7 +40,9 @@
   "keywords": [
     "three",
     "threejs",
-    "controls"
+    "controls",
+    "TransformControls",
+    "webgpu"
   ],
   "author": "Aleksandar (Aki) Rodic",
   "license": "MIT",
@@ -37,27 +50,24 @@
     "url": "https://github.com/io-gui/three-controls/issues"
   },
   "homepage": "https://github.com/io-gui/three-controls",
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@io-gui/core": "^2.0.0-alpha.5",
-    "@rollup/plugin-strip": "^3.0.4",
-    "@types/node": "^26.6.11",
-    "@types/three": "^0.187.0",
-    "eslint": "^10.16.0",
-    "eslint-config-mdcs": "^5.0.0",
-    "globals": "^17.15.0",
-    "terser": "^5.51.4",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0",
-    "vite": "^8.4.1"
-  },
-  "dependencies": {
+  "peerDependencies": {
     "three": "^0.187.0"
   },
-  "pnpm": {
-    "overrides": {
-      "@io-gui/core": "link:../io/packages/core",
-      "three": "link:../three.js"
-    }
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@rollup/plugin-strip": "^3.0.4",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "@vitest/browser-playwright": "5.0.5",
+    "@vitest/ui": "5.0.5",
+    "eslint": "^10.16.0",
+    "playwright": "^1.65.2",
+    "terser": "^5.51.4",
+    "three": "^0.187.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1",
+    "vitest": "5.0.5"
   }
 }

@@ -13,3 +13,5 @@ node_modules/
 *.iml
 
 *.tsbuildinfo
+.playwright-browsers/
+.env
