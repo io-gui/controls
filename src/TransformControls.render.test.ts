@@ -3,7 +3,7 @@ import { Color, Fog, Vector4, type Camera, type Scene } from 'three/webgpu'
 import { TransformControls } from './TransformControls.js'
 import { AXIS_COLORS } from './primitives/arrow.js'
 import { at, clearStages, HEIGHT, SHAFT, stage, WIDTH, type Point } from './test/controls.js'
-import { getRenderer, readback } from './test/renderer.js'
+import { BACKENDS, getRenderer, readback, type Backend } from './test/renderer.js'
 
 afterEach(clearStages)
 
@@ -13,10 +13,13 @@ function setup() {
   return stage((camera, element) => new TransformControls(camera, element))
 }
 
-/** Draws `scene` into a 400 x 300 target, in its `viewport` if given: the RGB bytes at CSS pixel [x, y] from the top left. */
-async function draw(scene: Scene, camera: Camera, viewport?: Vector4) {
+/**
+ * Draws `scene` on `backend` into a 400 x 300 target, in its `viewport` if given: the RGB bytes at CSS pixel [x, y] from
+ * the top left.
+ */
+async function draw(backend: Backend, scene: Scene, camera: Camera, viewport?: Vector4) {
   scene.updateMatrixWorld()
-  const renderer = await getRenderer()
+  const renderer = await getRenderer(backend)
   expect(renderer.getPixelRatio()).toBe(1)
   const pixels = await readback(renderer, scene, camera, WIDTH, HEIGHT, viewport)
   return ([x, y]: Point) => {
@@ -32,7 +35,7 @@ function shows(rgb: number[], hex: number) {
   return rgb[0] + rgb[1] + rgb[2] > 96 && brightest(rgb) === brightest([r, g, b])
 }
 
-describe('TransformControls on the GPU', () => {
+describe.each(BACKENDS)('TransformControls on the GPU, on %s', backend => {
   it('draws each handle where hovering finds it, unfogged, and nothing once detached', async () => {
     const {controls, scene, camera} = setup()
     scene.fog = new Fog(0x0000ff, 0.1, 1)
@@ -42,20 +45,20 @@ describe('TransformControls on the GPU', () => {
       expect(controls.axis).toBe(axis)
     }
     controls.pointerHover(at(2, 2))
-    let color = await draw(scene, camera)
+    let color = await draw(backend, scene, camera)
     for (const [axis, point, hex] of handles) expect(shows(color(point), hex), `${axis}: ${color(point)}`).toBe(true)
     expect(color([2, 2])).toEqual([0, 0, 0])
     controls.detach()
-    color = await draw(scene, camera)
+    color = await draw(backend, scene, camera)
     expect(color(X_ARROW)).toEqual([0, 0, 0])
   })
 
   it('draws the colors `setColors` sets, the active one on the hovered handle', async () => {
     const {controls, scene, camera} = setup()
     controls.setColors(0x0000ff, 0xff0000, 0x00ff00, 0x00ff00)
-    expect(shows((await draw(scene, camera))(X_ARROW), 0x0000ff)).toBe(true)
+    expect(shows((await draw(backend, scene, camera))(X_ARROW), 0x0000ff)).toBe(true)
     controls.pointerHover(at(...X_ARROW))
-    expect(shows((await draw(scene, camera))(X_ARROW), 0x00ff00)).toBe(true)
+    expect(shows((await draw(backend, scene, camera))(X_ARROW), 0x00ff00)).toBe(true)
   })
 
   it('draws in `viewport`, a region of the target, where hovering in it finds the handles', async () => {
@@ -68,7 +71,7 @@ describe('TransformControls on the GPU', () => {
     controls.pointerHover(inRegion(x, y))
     expect(controls.axis).toBe('X')
     controls.pointerHover(inRegion(2, 2))
-    const color = await draw(scene, camera, target)
+    const color = await draw(backend, scene, camera, target)
     const inTarget: Point = [target.x + x, target.y + y]
     expect(shows(color(inTarget), AXIS_COLORS.x), `${color(inTarget)}`).toBe(true)
     expect(color(X_ARROW)).toEqual([0, 0, 0])

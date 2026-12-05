@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Color, Object3D, OrthographicCamera, Quaternion, Scene, Vector2, Vector3 } from 'three/webgpu'
-import { getRenderer, readback } from '../test/renderer.js'
+import { BACKENDS, getRenderer, readback } from '../test/renderer.js'
 import { ScreenCut, ScreenEllipse, ScreenSector, boxDistance, projectBox, quadDistance, ringDistance, sectorDistance, segmentDistance as lineDistance } from './projected.js'
 import { BoxMesh, LineMesh, QuadMesh, RingMesh, SectorMesh } from './shapeMeshes.js'
 
@@ -22,13 +22,13 @@ function segmentDistance(x: number, y: number, a: Vector2, b: Vector2) {
   return Math.hypot(x - a.x - ab.x * t, y - a.y - ab.y * t)
 }
 
-describe('screen-space shape meshes', () => {
+describe.each(BACKENDS)('screen-space shape meshes, on %s', backend => {
   /**
    * Draws `objects` over black into a SIZE x SIZE target; returns the red channel per pixel, rows from the top. `write`
    * sets their instance data in CSS pixels, at the renderer's pixel ratio.
    */
   async function drawRed(write: (pixelRatio: number) => void, ...objects: Object3D[]) {
-    const renderer = await getRenderer()
+    const renderer = await getRenderer(backend)
     const scene = new Scene()
     scene.add(...objects)
     const pixelRatio = renderer.getPixelRatio()

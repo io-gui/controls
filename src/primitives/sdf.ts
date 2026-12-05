@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Node } from 'three/webgpu'
+import { BufferGeometry, Float32BufferAttribute, Node, WebGLCoordinateSystem, type NodeBuilder } from 'three/webgpu'
 import {
   Fn,
   If,
@@ -15,6 +15,13 @@ import {
 } from 'three/tsl'
 
 /**
+ * How far clip-space `clip` lies in front of the near plane (`< 0` behind it), linear along a segment: `z` in WebGPU's
+ * clip space, `z + w` in that of `WebGPURenderer`'s WebGL2 backend, whose near plane is at `z = -w`.
+ */
+export const nearPlaneDistance = Fn(([clip]: [Node<'vec4'>], builder: NodeBuilder) =>
+  builder.renderer.coordinateSystem === WebGLCoordinateSystem ? clip.z.add(clip.w) : clip.z)
+
+/**
  * Expands a constant-CSS-size 2D screen-facing quad centered at `worldPos`.
  * `quadRadiusPx` is the quad half-extent in physical pixels (including stroke & AA padding).
  */
@@ -27,7 +34,7 @@ export function expandScreenQuad(
   const outClip = vec4(0.0, 0.0, -2.0, 1.0).toVar()
   const localPx = corner.mul(quadRadiusPx).toVar()
 
-  If(clipCenter.z.greaterThanEqual(0.0).and(clipCenter.w.greaterThan(0.0)), () => {
+  If(nearPlaneDistance(clipCenter).greaterThanEqual(0.0).and(clipCenter.w.greaterThan(0.0)), () => {
     const clipOffset = localPx.mul(2.0).div(viewportSize).mul(clipCenter.w)
     outClip.assign(vec4(clipCenter.xy.add(clipOffset), clipCenter.z, clipCenter.w))
   })

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Color, OrthographicCamera, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
-import { getRenderer, readback } from '../test/renderer.js'
+import { BACKENDS, getRenderer, readback } from '../test/renderer.js'
 import { arrowForeshortening, arrowScreenDistance } from './arrow.js'
 import { ArrowMesh, DiscMesh } from './shapeMeshes.js'
 
@@ -72,7 +72,7 @@ describe('arrow primitive', () => {
     expect(Array.from(mesh.geometry.getAttribute('aColor').array.slice(4, 8))).toEqual([1, 1, 1, Math.fround(0.85)])
   })
 
-  it('draws on the GPU where the CPU distance says: arrows and discs', async () => {
+  it.each(BACKENDS)('draws on the GPU where the CPU distance says: arrows and discs, on %s', async backend => {
     const size = 128
     // One world unit per physical pixel; y is symmetric, so the readback's row order does not matter.
     const camera = new OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0.1, 100)
@@ -89,7 +89,7 @@ describe('arrow primitive', () => {
     const scene = new Scene()
     scene.add(arrows, discs)
     try {
-      const renderer = await getRenderer()
+      const renderer = await getRenderer(backend)
       const pixelRatio = renderer.getPixelRatio()
       const pixels = await readback(renderer, scene, camera, size)
       const toCss = (v: Vector3) => ({x: (v.x + size / 2) / pixelRatio, y: (size / 2 - v.y) / pixelRatio})

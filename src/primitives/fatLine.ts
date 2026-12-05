@@ -10,6 +10,7 @@ import {
   vec2,
   vec4,
 } from 'three/tsl'
+import { nearPlaneDistance } from './sdf.js'
 
 export interface FatLineOptions {
   /** Inward trim from endpoint A in physical screen pixels when endpoint A is in front of the camera. */
@@ -19,7 +20,7 @@ export interface FatLineOptions {
 }
 
 /**
- * Screen-expands a segment given clip-space endpoints `rawClipA` and `rawClipB` (WebGPU clip space, near at `z = 0`).
+ * Screen-expands a segment given clip-space endpoints `rawClipA` and `rawClipB`, cut at the near plane.
  * Returns `{clipPos, perpW, alongW, segLen, clipW}`: `perpW` / `alongW` are weighted by the vertex's `clipW`, so dividing
  * the interpolated values by the interpolated `clipW` yields exact screen-space coordinates; `segLen` is the trimmed
  * length in physical pixels.
@@ -44,16 +45,15 @@ export function expandFatLineClip(
   const halfW = max(lineWidthPx.mul(0.5), float(0.5)).toVar()
   const expand = halfW.add(1.0).toVar()
 
-  const bothBehind = clipA.z.lessThan(0.0).and(clipB.z.lessThan(0.0))
-  If(bothBehind.not(), () => {
-    // Clip endpoints against WebGPU near plane z = 0 (exact for both perspective and orthographic cameras).
-    If(clipA.z.lessThan(0.0), () => {
-      const t = clipA.z.div(clipA.z.sub(clipB.z))
-      clipA.assign(mix(clipA, clipB, t))
+  const nearA = nearPlaneDistance(rawClipA).toVar()
+  const nearB = nearPlaneDistance(rawClipB).toVar()
+  If(nearA.lessThan(0.0).and(nearB.lessThan(0.0)).not(), () => {
+    // Cut at the near plane (exact for both perspective and orthographic cameras).
+    If(nearA.lessThan(0.0), () => {
+      clipA.assign(mix(clipA, clipB, nearA.div(nearA.sub(nearB))))
     })
-    If(clipB.z.lessThan(0.0), () => {
-      const t = clipB.z.div(clipB.z.sub(clipA.z))
-      clipB.assign(mix(clipB, clipA, t))
+    If(nearB.lessThan(0.0), () => {
+      clipB.assign(mix(clipB, clipA, nearB.div(nearB.sub(nearA))))
     })
 
     const ndcA = clipA.xy.div(clipA.w)
@@ -62,10 +62,10 @@ export function expandFatLineClip(
     const delta = ndcB.sub(ndcA).mul(vpHalf)
     const segLen = length(delta)
     const gapA = startGapPx
-      ? select(rawClipA.z.greaterThanEqual(0.0).and(rawClipA.w.greaterThan(0.0)), startGapPx, float(0.0))
+      ? select(nearA.greaterThanEqual(0.0).and(rawClipA.w.greaterThan(0.0)), startGapPx, float(0.0))
       : float(0.0)
     const gapB = endGapPx
-      ? select(rawClipB.z.greaterThanEqual(0.0).and(rawClipB.w.greaterThan(0.0)), endGapPx, float(0.0))
+      ? select(nearB.greaterThanEqual(0.0).and(rawClipB.w.greaterThan(0.0)), endGapPx, float(0.0))
       : float(0.0)
     const trimmedLen = segLen.sub(gapA).sub(gapB)
 
