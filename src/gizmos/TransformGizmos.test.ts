@@ -5,6 +5,7 @@ import { ScaleGizmoGroup } from './ScaleGizmoGroup.js'
 import { TranslateGizmoGroup } from './TranslateGizmoGroup.js'
 import {
   AXIS_END_ON,
+  GIZMO_HIT_RADIUS,
   GIZMO_RENDER_ORDER,
   PLANE_EDGE_ON,
   TransformGizmoFrame,
@@ -63,7 +64,7 @@ function alphas(handle: TransformHandle) {
 }
 
 describe('RotateGizmoGroup', () => {
-  it('draws a ring facing the view whole, and keeps edge-on rings as lines', () => {
+  it('draws a ring facing the view whole, and the half facing the camera of one seen edge-on: a line hit from either side', () => {
     const group = new RotateGizmoGroup(createGizmoStyle())
     group.layout(frame(frontCamera()))
     const [xRing, yRing, zRing] = group.handles
@@ -76,6 +77,27 @@ describe('RotateGizmoGroup', () => {
     expect(xRing.object.visible).toBe(true)
     expect(xRing.hitTest(200, 150 - 60)).toBe(0)
     expect(yRing.hitTest(200 - 60, 150)).toBe(0)
+    for (const side of [-5, 5]) {
+      expect(xRing.hitTest(200 + side, 150 - 60), `X ring, ${side}`).toBeCloseTo(5 - LAYOUT.ringHalfWidth, 3)
+      expect(yRing.hitTest(200 - 60, 150 + side), `Y ring, ${side}`).toBeCloseTo(5 - LAYOUT.ringHalfWidth, 3)
+    }
+
+    // Nearly edge-on, the X ring keeps its half nearest the camera, still hit from either side of its line.
+    const camera = perspectiveCamera(new Vector3(0.12, 0, 8))
+    group.layout(frame(camera))
+    const toPixels = (point: Vector3) => {
+      const p = point.clone().project(camera)
+      return [(p.x + 1) / 2 * WIDTH, (1 - p.y) / 2 * HEIGHT] as const
+    }
+    const up = 0.7 * radius * group.pixel
+    const out = Math.sqrt(1 - 0.7 * 0.7) * radius * group.pixel
+    const near = toPixels(new Vector3(0, up, out))
+    const far = toPixels(new Vector3(0, up, -out))
+    expect(Math.abs(near[0] - far[0])).toBeLessThan(3)
+    expect(xRing.hitTest(...near)).toBe(0)
+    expect(xRing.hitTest(...far)).toBeGreaterThan(1)
+    const [lineX, lineY] = toPixels(new Vector3(0, up, 0))
+    for (const side of [-5, 5]) expect(xRing.hitTest(lineX + side, lineY), `side ${side}`).toBeLessThan(GIZMO_HIT_RADIUS)
     group.dispose()
   })
 

@@ -140,6 +140,30 @@ describe('projected shapes', () => {
     expect(ringDistance(50, 95, ellipse, 1, cut)).toBeCloseTo(4, 6)
   })
 
+  it('reaches the kept side of a flat ring from behind its cut, a ring seen edge-on from either side', () => {
+    // The cut 1 pixel off the center, as perspective puts it: the kept side rises 3 pixels over it.
+    const ellipse = new ScreenEllipse()
+    ellipse.center.set(100, 101)
+    ellipse.radii.set(50, 2)
+    const cut = new ScreenCut()
+    cut.start.set(100 - 50 * Math.sqrt(0.75), 100)
+    cut.end.set(100 + 50 * Math.sqrt(0.75), 100)
+    cut.normal.set(0, 1)
+    expect(ringDistance(100, 97, ellipse, 1, cut)).toBeCloseTo(5, 6)
+
+    ellipse.center.set(100, 100)
+    ellipse.radii.set(50, 0)
+    ellipse.angle = 0.3
+    const along = new Vector2(Math.cos(0.3), Math.sin(0.3))
+    cut.start.copy(ellipse.center).addScaledVector(along, -50)
+    cut.end.copy(ellipse.center).addScaledVector(along, 50)
+    cut.normal.set(-along.y, along.x)
+    for (const side of [-3, 3]) {
+      const point = ellipse.center.clone().addScaledVector(along, 20).addScaledVector(cut.normal, side)
+      expect(ringDistance(point.x, point.y, ellipse, 1, cut), `side ${side}`).toBeCloseTo(2, 6)
+    }
+  })
+
   it('cuts a ring across the view so that its half facing the camera stays, whole when seen face-on', () => {
     const camera = perspective(new Vector3(0, 6, 8))
     const axis = new Vector3(0, 1, 0)

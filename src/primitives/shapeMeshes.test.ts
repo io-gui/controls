@@ -49,7 +49,8 @@ describe.each(BACKENDS)('screen-space shape meshes, on %s', backend => {
   it('draws rings and quads on the GPU where the CPU distance says: strokes, cuts, flat rings, fills', async () => {
     const ellipses = [new ScreenEllipse(), new ScreenEllipse(), new ScreenEllipse()]
     const cut = new ScreenCut()
-    const cuts = [undefined, cut, undefined]
+    const flatCut = new ScreenCut()
+    const cuts = [undefined, cut, flatCut]
     const corners = [new Vector2(), new Vector2(), new Vector2(), new Vector2()]
     const rings = new RingMesh(3, {halfWidth: 3, outlineWidth: 1})
     const quads = new QuadMesh(1, {fillOpacity: 0.3, borderWidth: 2, outlineWidth: 1})
@@ -66,6 +67,11 @@ describe.each(BACKENDS)('screen-space shape meshes, on %s', backend => {
       cut.start.set(css(82), css(30))
       cut.end.set(css(114), css(30))
       cut.normal.set(0, 1)
+      // Along the flat ring: a ring seen edge-on, drawn on both sides of its cut.
+      const along = new Vector2(Math.cos(0.2), Math.sin(0.2))
+      flatCut.start.copy(ellipses[2].center).addScaledVector(along, -css(24))
+      flatCut.end.copy(ellipses[2].center).addScaledVector(along, css(24))
+      flatCut.normal.set(-along.y, along.x)
       for (const [i, corner] of [[76, 78], [114, 84], [110, 116], [72, 112]].entries()) corners[i].set(css(corner[0]), css(corner[1]))
       for (const [i, ellipse] of ellipses.entries()) rings.setRing(i, ellipse, RED, 1, cuts[i])
       quads.setQuad(0, corners, RED)

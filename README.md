@@ -80,7 +80,7 @@ Requirements:
    handle shows.
 9. **Visibility.** As in three, axes along the view ray and planes seen edge-on hide, axes flip toward the camera, and
    a ring shows its half facing the camera. Here flips have hysteresis and hold during a drag, and a ring is its exact
-   projected ellipse, whole when seen face-on or nearly edge-on.
+   projected ellipse, whole only when seen face-on.
 10. **Colors** are io's; `setColors` sets them as in three.
 11. `TransformControlsGizmo` and `TransformControlsPlane` aren't exported.
 
