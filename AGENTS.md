@@ -51,6 +51,6 @@ io's file and class names so io changes can be diffed and re-applied by hand.
 - `debug: {}` labeled blocks hold runtime checks; the bundle strips them; they never mutate state.
 - Zero runtime dependencies; `three` is a peer. Don't add npm packages.
 - No backward compatibility: on an API change, migrate every caller, test, demo and doc in one change.
-- Tests: Vitest browser mode (Playwright Chromium, WebGL2 backend of `WebGPURenderer`). Bug fix = failing test first.
+- Tests: Vitest browser mode (Playwright Chromium, real WebGPU); GPU readback tests run on both `WebGPURenderer` backends (`BACKENDS` in `src/test/renderer.ts`). Bug fix = failing test first.
   No Node globals in tests; stub `setPointerCapture`/`releasePointerCapture` for synthetic `PointerEvent`s.
 - Work lands on `dev`; merge into `main` only when asked.

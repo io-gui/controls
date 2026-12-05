@@ -28,7 +28,7 @@ todos:
     status: completed
   - id: p6-demo
     content: "Vanilla demo: three's misc_controls_transform ported (WebGPURenderer, OrbitControls from three/addons, same keys) with a switch between three's TransformControls and this one; no io imports."
-    status: pending
+    status: completed
   - id: p7-readme
     content: "README: install, the one-line import swap, the WebGPURenderer requirement (addons' bare three -> three.webgpu.js), behavior differences, dev commands, credits (three.js API and example, io gizmo code)."
     status: pending
@@ -351,7 +351,7 @@ Every phase leaves lint, `tsc -b` and tests green.
 
 ## Risks
 
-- **No WebGPU in headless Chromium.** Tests run on the WebGL2 backend; io's readback tests already pass there.
+- **Two backends.** Vitest's Chromium runs real WebGPU, and `WebGPURenderer` falls back to WebGL2 elsewhere (near plane at `z = -w`, `readPixels` rows from the bottom): GPU tests run on both (p6 review found ortho arrows lost on WebGL2).
 - **Region vs renderer size** (a stretched canvas) misaligns hits. Covered by the debug warning and the README.
 - **Shift in three's example** both toggles snapping (in the app) and constrains (io). Documented.
 - **Escape in three's example** calls `reset()` from a `window` listener. Our `document` listener cancels first, so `reset()` finds no drag: Escape cancels rather than resets. Documented.
