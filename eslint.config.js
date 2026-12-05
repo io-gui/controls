@@ -25,7 +25,6 @@ export default tseslint.config(
     ignores: [
       "**/build/**",
       "index.js",
-      "**/bundle/**",
       "**/node_modules/**",
       "**/*.d.ts",
       "vite.config.ts",
