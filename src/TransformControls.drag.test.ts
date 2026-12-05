@@ -1,12 +1,9 @@
 import { afterEach, describe, it, expect } from 'vitest'
 import { Object3D, Plane, Quaternion, Raycaster, Vector2, Vector3, type PerspectiveCamera } from 'three/webgpu'
 import { TransformControls } from './TransformControls.js'
-import { ACTION_KEY } from './utils/actionKey.js'
-import { at, bookkeeping, clearStages, handleAt, HEIGHT, key, obliqueCamera, pointer, stage, WIDTH } from './test/controls.js'
+import { ACTION, at, bookkeeping, clearStages, handleAt, HEIGHT, key, obliqueCamera, pointer, stage, WIDTH } from './test/controls.js'
 
 afterEach(clearStages)
-
-const ACTION = {key: ACTION_KEY === 'meta' ? 'Meta' : 'Control', ctrlKey: ACTION_KEY === 'ctrl', metaKey: ACTION_KEY === 'meta'}
 
 /** The controls on an oblique view, attached to an object under a moved, turned and doubled parent. */
 function setup() {
@@ -55,7 +52,7 @@ function expectVector(actual: Vector3, expected: Vector3, name: string) {
   expect(actual.distanceTo(expected), `${name}: ${actual.toArray()} vs ${expected.toArray()}`).toBeLessThan(1e-5)
 }
 
-/** Presses the handle named `axis`, from hovering it, then moves to `pixels`. */
+/** Hovers and presses the handle named `axis`, then moves to where `to` puts the press. */
 function drag(controls: TransformControls, axis: string, to: (press: [number, number]) => readonly [number, number]) {
   const press = handleAt(controls, axis)
   controls.pointerHover(at(...press))

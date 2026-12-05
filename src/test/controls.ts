@@ -1,12 +1,20 @@
 import { expect } from 'vitest'
 import { Object3D, OrthographicCamera, PerspectiveCamera, Scene, type Camera, type Quaternion, type Vector3 } from 'three/webgpu'
 import type { TransformControlsPointer } from '../TransformControls.js'
+import { gizmoLayout } from '../gizmos/transformGizmoShared.js'
+import { ACTION_KEY } from '../utils/actionKey.js'
 
 export const WIDTH = 400
 export const HEIGHT = 300
 
 /** CSS pixels [x, y] from the top left. */
 export type Point = readonly [number, number]
+
+/** The middle of a move arrow's shaft, in pixels from the pivot. */
+export const SHAFT = (gizmoLayout().translateArrow.start + gizmoLayout().translateArrow.end) / 2
+
+/** Key and modifier flag of the platform's action key, for keyboard and pointer events. */
+export const ACTION = {key: ACTION_KEY === 'meta' ? 'Meta' : 'Control', ctrlKey: ACTION_KEY === 'ctrl', metaKey: ACTION_KEY === 'meta'}
 
 /** Accessors three defines that `@types/three` leaves undeclared. */
 export interface Bookkeeping {

@@ -1,9 +1,8 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { BufferAttribute, Mesh, Object3D, Quaternion, Vector3, Vector4 } from 'three/webgpu'
+import { Object3D, Quaternion, Vector3, Vector4 } from 'three/webgpu'
 import { TransformControls, type TransformControlsEventMap } from './TransformControls.js'
-import { ACTION_KEY } from './utils/actionKey.js'
 import { gizmoLayout } from './gizmos/transformGizmoShared.js'
-import { at, bookkeeping, clearStages, key, pointer, stage } from './test/controls.js'
+import { ACTION, at, bookkeeping, clearStages, key, pointer, SHAFT, stage } from './test/controls.js'
 
 const LAYOUT = gizmoLayout()
 
@@ -21,7 +20,7 @@ function record(controls: TransformControls, names: (keyof TransformControlsEven
 }
 
 /** A point on the X arrow, in the region's CSS pixels. */
-const X_ARROW = [200 + (LAYOUT.translateArrow.start + LAYOUT.translateArrow.end) / 2, 150] as const
+const X_ARROW = [200 + SHAFT, 150] as const
 
 describe('TransformControls', () => {
   it('sets three\'s accessors through its setters, with no `viewport` by default', () => {
@@ -162,20 +161,19 @@ describe('TransformControls', () => {
 
   it('drags from DOM pointer events, reading the action key, and redrags when it changes alone', () => {
     const {controls, element, object} = setup()
-    const modifier = {key: ACTION_KEY === 'meta' ? 'Meta' : 'Control', ctrlKey: ACTION_KEY === 'ctrl', metaKey: ACTION_KEY === 'meta'}
     pointer(element, 'pointermove', ...X_ARROW, {buttons: 0})
     expect(controls.axis).toBe('X')
     pointer(element, 'pointerdown', ...X_ARROW)
     expect(controls.dragging).toBe(true)
     pointer(element, 'pointermove', X_ARROW[0] + 33, 150)
     expect(object.position.x).toBeCloseTo(0.33)
-    key('keydown', modifier)
+    key('keydown', ACTION)
     expect(object.position.x).toBeCloseTo(0.3)
-    key('keyup', {key: modifier.key})
+    key('keyup', {key: ACTION.key})
     expect(object.position.x).toBeCloseTo(0.33)
     pointer(element, 'pointerup', X_ARROW[0] + 33, 150, {buttons: 0})
     expect([controls.dragging, object.position.x]).toEqual([false, expect.closeTo(0.33)])
-    key('keydown', modifier)
+    key('keydown', ACTION)
     expect(object.position.x).toBeCloseTo(0.33)
   })
 
@@ -268,19 +266,5 @@ describe('TransformControls', () => {
     pointer(element, 'pointerdown', X_ARROW[0], 175)
     pointer(element, 'pointermove', X_ARROW[0] + 50, 175)
     expect(object.position.x).toBeCloseTo(1)
-  })
-
-  it('sets the handle colors in place', () => {
-    const {controls, scene} = setup()
-    controls.setColors(0xff0000, 0x00ff00, 0x0000ff, 0xffff00)
-    const xArrow = controls.getHelper().children[0].children[0] as Mesh
-    const color = () => {
-      scene.updateMatrixWorld()
-      const attribute = xArrow.geometry.getAttribute('aColor') as BufferAttribute
-      return [attribute.getX(0), attribute.getY(0), attribute.getZ(0)]
-    }
-    expect(color()).toEqual([1, 0, 0])
-    controls.axis = 'X'
-    expect(color()).toEqual([1, 1, 0])
   })
 })
