@@ -17,8 +17,6 @@ const _plane = new Plane()
 export abstract class TransformOperator<Axis extends string> {
   /** Constraint of the drag. */
   abstract axis: Axis
-  /** Object dragged; null between drags. */
-  object: Object3D | null = null
   // Read by guides and the controls' bookkeeping while a drag runs; written by the drag only.
   /** World position transformed about: the object's, at the press. */
   readonly pivot = new Vector3()
@@ -35,6 +33,8 @@ export abstract class TransformOperator<Axis extends string> {
   readonly pointStart = new Vector3()
   readonly pointEnd = new Vector3()
 
+  /** Object dragged; null between drags. */
+  protected object: Object3D | null = null
   /** Axes of the drag. */
   protected space: TransformSpace = 'world'
   /** World up of the camera. */
