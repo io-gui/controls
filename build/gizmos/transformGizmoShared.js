@@ -75,8 +75,6 @@ export const GUIDE_LINE = { halfWidth: 0.5, fadeFrom: 160, fadeTo: 640 };
 export const GUIDE_SECTOR_OPACITY = 0.2;
 /** Outline every gizmo shape has: 1 CSS pixel, black. */
 export const GIZMO_OUTLINE = { outlineWidth: 1 };
-/** Minor radius in CSS pixels under which a ring is drawn whole, not cut to its front half (seen nearly edge-on). */
-export const RING_CUT_MIN_MINOR = 3;
 /** `base` as `state` shows it with `colors`, into `out`. */
 export function stateColor(base, state, colors, out) {
     if (state === 'hot')

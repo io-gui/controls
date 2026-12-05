@@ -252,13 +252,24 @@ export function ellipseDistance(x, y, ellipse) {
 }
 /**
  * Distance in CSS pixels from screen point (`x`, `y`) to the outline of `ellipse`, minus `halfWidth` (a ring's signed
- * distance); with a `cut`, to the kept side only, with round ends at the cut.
+ * distance); with a `cut`, to the kept side only, with round ends at the cut. Behind the cut it is the nearest end or,
+ * if nearer, the cut plus `cutHeight` (at most the true distance, exact for a ring seen edge-on: a line from either side).
  */
 export function ringDistance(x, y, ellipse, halfWidth, cut) {
     if (cut && (x - cut.start.x) * cut.normal.x + (y - cut.start.y) * cut.normal.y < 0) {
-        return Math.min(Math.hypot(x - cut.start.x, y - cut.start.y), Math.hypot(x - cut.end.x, y - cut.end.y)) - halfWidth;
+        const ends = Math.min(Math.hypot(x - cut.start.x, y - cut.start.y), Math.hypot(x - cut.end.x, y - cut.end.y));
+        const across = segmentDistance(x, y, cut.start.x, cut.start.y, cut.end.x, cut.end.y) + cutHeight(ellipse, cut);
+        return Math.min(ends, across) - halfWidth;
     }
     return Math.abs(ellipseDistance(x, y, ellipse)) - halfWidth;
+}
+/** How far in CSS pixels the side of `ellipse` that `cut` keeps rises over the cut's line: its support minus the cut's. */
+export function cutHeight(ellipse, cut) {
+    const cos = Math.cos(ellipse.angle);
+    const sin = Math.sin(ellipse.angle);
+    const { x: nx, y: ny } = cut.normal;
+    const support = Math.hypot(ellipse.radii.x * (nx * cos + ny * sin), ellipse.radii.y * (ny * cos - nx * sin));
+    return support + (ellipse.center.x - cut.start.x) * nx + (ellipse.center.y - cut.start.y) * ny;
 }
 /** Distance in CSS pixels from screen point (`px`, `py`) to the segment from (`ax`, `ay`) to (`bx`, `by`). */
 export function segmentDistance(px, py, ax, ay, bx, by) {

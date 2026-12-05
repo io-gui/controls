@@ -9,7 +9,10 @@ export interface TransformControlsPointer {
     y: number;
     button: number;
 }
-/** The accessors three defines, in its order: each dispatches `<name>-changed` and `change` when set to a new value. */
+/**
+ * The accessors three defines, in its order: each dispatches `<name>-changed` and `change` when set to a new value, but
+ * `ReadonlyAccessorName`s.
+ */
 type AccessorName = 'camera' | 'object' | 'enabled' | 'axis' | 'mode' | 'translationSnap' | 'rotationSnap' | 'scaleSnap' | 'space' | 'size' | 'dragging' | 'showX' | 'showY' | 'showZ' | 'showXY' | 'showYZ' | 'showXZ' | 'showXYZE' | 'showE' | 'minX' | 'maxX' | 'minY' | 'maxY' | 'minZ' | 'maxZ' | 'worldPosition' | 'worldPositionStart' | 'worldQuaternion' | 'worldQuaternionStart' | 'cameraPosition' | 'cameraQuaternion' | 'pointStart' | 'pointEnd' | 'rotationAxis' | 'rotationAngle' | 'eye';
 type AccessorEvents = {
     [Name in AccessorName as `${Name}-changed`]: {

@@ -23,6 +23,9 @@
     "LICENSE",
     "README.md"
   ],
+  "publishConfig": {
+    "tag": "next"
+  },
   "scripts": {
     "dev": "vite",
     "build": "pnpm lint && pnpm clean && tsc -b",

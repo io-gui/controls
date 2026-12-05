@@ -2,14 +2,14 @@ import { Color, Object3D, Plane, Vector2, Vector3 } from 'three/webgpu';
 import { DiscMesh, RingMesh, SectorMesh } from '../primitives/shapeMeshes.js';
 import { ScreenCut, ScreenEllipse, ScreenSector, frontHalfCut, projectCircle, ringDistance } from '../primitives/projected.js';
 import { projectToPixels, worldPerPixelAt } from '../utils/camera.js';
-import { GIZMO_OUTLINE, GUIDE_SECTOR_OPACITY, RING_CUT_MIN_MINOR, TRACKBALL_OPACITY, TransformGizmoGroup, TransformHandle, stateColor, toScreen, } from './transformGizmoShared.js';
+import { GIZMO_OUTLINE, GUIDE_SECTOR_OPACITY, TRACKBALL_OPACITY, TransformGizmoGroup, TransformHandle, stateColor, toScreen, } from './transformGizmoShared.js';
 import { AXIS_KEYS } from '../operators/transformShared.js';
 const _color = new Color();
 const _front = new Vector3();
 const _screen = new Vector3();
 /**
- * Ring around one axis: the half facing the camera of its exact projected ellipse (whole when seen face-on or nearly
- * edge-on, then a line), with a knob at its middle.
+ * Ring around one axis: the half facing the camera of its exact projected ellipse (whole when seen face-on; a line
+ * when seen edge-on), with a knob at its middle.
  */
 class AxisRingHandle extends TransformHandle {
     axis;
@@ -43,10 +43,8 @@ class AxisRingHandle extends TransformHandle {
         this._u.copy(group.axes[this.axis === 'x' ? 'y' : 'x']);
         this._v.crossVectors(axis, this._u);
         const projected = projectCircle(view.camera, group.pivot, this._u, this._v, radius, view.width, view.height, this.ellipse);
-        if (projected && this.ellipse.radii.y > RING_CUT_MIN_MINOR)
+        if (projected)
             frontHalfCut(view.camera, group.pivot, axis, radius, view.width, view.height, this.cut);
-        else
-            this.cut.normal.set(0, 0);
         _front.copy(group.eye).addScaledVector(axis, -group.eye.dot(axis));
         if (_front.lengthSq() < 1e-6)
             _front.copy(this._u);

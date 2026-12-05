@@ -91,8 +91,6 @@ export declare const GUIDE_SECTOR_OPACITY = 0.2;
 export declare const GIZMO_OUTLINE: {
     readonly outlineWidth: 1;
 };
-/** Minor radius in CSS pixels under which a ring is drawn whole, not cut to its front half (seen nearly edge-on). */
-export declare const RING_CUT_MIN_MINOR = 3;
 /**
  * - `normal`: its own color.
  * - `hot`: hovered or dragged, or an axis the hot handle moves along (a plane lights its two axes, the center all three).

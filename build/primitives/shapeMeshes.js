@@ -169,7 +169,7 @@ class ScreenShapeMesh extends ShapeMesh {
 }
 /**
  * `count` rings on screen: the outline of a `ScreenEllipse`, whole or on one side of a `ScreenCut` (round ends there),
- * each with a color. `ringDistance` measures the same shape.
+ * each with a color. `ringDistance` measures the same shape, `cutHeight` included.
  */
 export class RingMesh extends ScreenShapeMesh {
     /** Half width of the stroke in CSS pixels. */
@@ -191,6 +191,7 @@ export class RingMesh extends ScreenShapeMesh {
         const vRadii = varyingProperty('vec2', 'vRingRadii');
         const vCut = varyingProperty('vec4', 'vRingCut');
         const vCutNormal = varyingProperty('vec2', 'vRingCutNormal');
+        const vCutHeight = varyingProperty('float', 'vRingCutHeight');
         const vColor = varyingProperty('vec4', 'vRingColor');
         this.material.vertexNode = Fn(() => {
             const corner = attribute('position', 'vec3').xy;
@@ -203,16 +204,21 @@ export class RingMesh extends ScreenShapeMesh {
             vLocal.assign(local);
             vScreen.assign(screen);
             vRadii.assign(radii);
-            vCut.assign(attribute('aCut', 'vec4').mul(pixelRatio));
-            vCutNormal.assign(frame.zw);
+            const cut = attribute('aCut', 'vec4').mul(pixelRatio);
+            const normal = frame.zw;
+            const support = length(radii.mul(vec2(dot(normal, axis), dot(normal, vec2(axis.y.negate(), axis.x)))));
+            vCut.assign(cut);
+            vCutNormal.assign(normal);
+            vCutHeight.assign(support.add(dot(ellipse.xy.sub(cut.xy), normal)));
             vColor.assign(attribute('aColor', 'vec4'));
             return pixelToClip(screen);
         })();
         this.material.colorNode = Fn(() => {
             const outline = abs(sdEllipse(vLocal, vRadii));
             const ends = min(length(vScreen.sub(vCut.xy)), length(vScreen.sub(vCut.zw)));
+            const across = sdSegment2D(vScreen, vCut.xy, vCut.zw).add(vCutHeight);
             const cutOff = dot(vScreen.sub(vCut.xy), vCutNormal).lessThan(0.0);
-            const distance = select(cutOff, ends, outline);
+            const distance = select(cutOff, min(ends, across), outline);
             return shadeShape(distance.sub(halfWidthPx), vColor, this.outlinePx, this.outlineColorNode);
         })();
     }

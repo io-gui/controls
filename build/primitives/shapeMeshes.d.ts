@@ -62,7 +62,7 @@ export interface RingMeshOptions extends ShapeMeshOptions {
 }
 /**
  * `count` rings on screen: the outline of a `ScreenEllipse`, whole or on one side of a `ScreenCut` (round ends there),
- * each with a color. `ringDistance` measures the same shape.
+ * each with a color. `ringDistance` measures the same shape, `cutHeight` included.
  */
 export declare class RingMesh extends ScreenShapeMesh {
     /** Half width of the stroke in CSS pixels. */

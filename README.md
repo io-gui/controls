@@ -9,7 +9,7 @@ Same constructor, accessors, methods, events and helper as three's, on `WebGPURe
 ## Install
 
 ```sh
-npm install io-gui-three-controls three
+npm install io-gui-three-controls@next three
 ```
 
 `three` (`^0.187.0`) is a peer dependency.

@@ -32,6 +32,10 @@ function defineProperty(controls, name, defaultValue) {
         },
     });
 }
+/** A read-only accessor on `controls` for `vector`, which it updates in place: assigning one throws. */
+function defineReadonlyProperty(controls, name, vector) {
+    Object.defineProperty(controls, name, { get: () => vector });
+}
 /**
  * Drop-in replacement for three's `TransformControls` (r187), drawn and dragged with io's transform gizmos: add
  * `getHelper()` to the scene rendered by a `WebGPURenderer`. Handles keep a constant size in CSS pixels and are hit on
@@ -61,7 +65,7 @@ export class TransformControls extends Controls {
     /** The last pointer in CSS pixels in the region, its ray and its modifiers. */
     _pointer = { x: 0, y: 0, ray: new Ray(), actionKey: false, shift: false };
     _domPointer = { x: 0, y: 0, button: 0 };
-    // Accessor values three updates in place.
+    // Read-only accessors' values, updated in place.
     _worldPosition = new Vector3();
     _worldPositionStart = new Vector3();
     _worldQuaternion = new Quaternion();
@@ -107,17 +111,17 @@ export class TransformControls extends Controls {
         defineProperty(this, 'maxY', Infinity);
         defineProperty(this, 'minZ', -Infinity);
         defineProperty(this, 'maxZ', Infinity);
-        defineProperty(this, 'worldPosition', this._worldPosition);
-        defineProperty(this, 'worldPositionStart', this._worldPositionStart);
-        defineProperty(this, 'worldQuaternion', this._worldQuaternion);
-        defineProperty(this, 'worldQuaternionStart', this._worldQuaternionStart);
-        defineProperty(this, 'cameraPosition', this._cameraPosition);
-        defineProperty(this, 'cameraQuaternion', this._cameraQuaternion);
-        defineProperty(this, 'pointStart', this._pointStart);
-        defineProperty(this, 'pointEnd', this._pointEnd);
-        defineProperty(this, 'rotationAxis', this._rotationAxis);
+        defineReadonlyProperty(this, 'worldPosition', this._worldPosition);
+        defineReadonlyProperty(this, 'worldPositionStart', this._worldPositionStart);
+        defineReadonlyProperty(this, 'worldQuaternion', this._worldQuaternion);
+        defineReadonlyProperty(this, 'worldQuaternionStart', this._worldQuaternionStart);
+        defineReadonlyProperty(this, 'cameraPosition', this._cameraPosition);
+        defineReadonlyProperty(this, 'cameraQuaternion', this._cameraQuaternion);
+        defineReadonlyProperty(this, 'pointStart', this._pointStart);
+        defineReadonlyProperty(this, 'pointEnd', this._pointEnd);
+        defineReadonlyProperty(this, 'rotationAxis', this._rotationAxis);
         defineProperty(this, 'rotationAngle', 0);
-        defineProperty(this, 'eye', this._eye);
+        defineReadonlyProperty(this, 'eye', this._eye);
         if (domElement !== null)
             this.connect(domElement);
         debug: {
