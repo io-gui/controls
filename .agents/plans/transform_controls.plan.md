@@ -255,7 +255,7 @@ src/
    - Shift keeps a plane move on a diagonal and scales a plane proportionally;
 7. Escape, the right button or a lost pointer cancel a drag; `mouseUp` still fires.
 8. The scale gizmo follows `space`.
-9. Handles hide whole (edge-on planes and rings, arrows and cubes near the view ray), and axes fold toward the camera with hysteresis.
+9. Visibility: as in three, axes along the view ray and edge-on planes hide; folds have hysteresis and hold during a drag; a ring is its exact projected half ellipse, whole face-on or nearly edge-on.
 10. `TransformControlsGizmo` and `TransformControlsPlane` aren't exported, and the helper can't be raycast.
 
 ## Tooling (match io)
