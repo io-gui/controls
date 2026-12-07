@@ -74,7 +74,8 @@ describe('arrow primitive', () => {
 
   it.each(BACKENDS)('draws on the GPU where the CPU distance says: arrows and discs, on %s', async backend => {
     const size = 128
-    // One world unit per physical pixel; y is symmetric, so the readback's row order does not matter.
+    const pixelRatio = 2
+    // One world unit per CSS pixel; y is symmetric, so the readback's row order does not matter.
     const camera = new OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0.1, 100)
     camera.position.set(0, 0, 10)
     camera.updateMatrixWorld()
@@ -88,23 +89,23 @@ describe('arrow primitive', () => {
     discs.setDisc(0, discCenter, new Color(1, 0, 0))
     const scene = new Scene()
     scene.add(arrows, discs)
+    arrows.viewWidth = discs.viewWidth = size
+    const columns = size * pixelRatio
     try {
-      const renderer = await getRenderer(backend)
-      const pixelRatio = renderer.getPixelRatio()
-      const pixels = await readback(renderer, scene, camera, size)
-      const toCss = (v: Vector3) => ({x: (v.x + size / 2) / pixelRatio, y: (size / 2 - v.y) / pixelRatio})
+      const pixels = await readback(await getRenderer(backend), scene, camera, columns)
+      const toCss = (v: Vector3) => ({x: v.x + size / 2, y: size / 2 - v.y})
       const start = toCss(arrowStart)
       const end = toCss(arrowEnd)
       const center = toCss(discCenter)
       const mismatches: string[] = []
       let shapePixels = 0
-      for (let row = 0; row < size; row++) {
-        for (let column = 0; column < size; column++) {
+      for (let row = 0; row < columns; row++) {
+        for (let column = 0; column < columns; column++) {
           const x = (column + 0.5) / pixelRatio
           const y = (row + 0.5) / pixelRatio
           const arrow = arrowScreenDistance(x, y, start, end, shape)
           const disc = Math.hypot(x - center.x, y - center.y) - 7
-          const red = pixels[(row * size + column) * 4]
+          const red = pixels[(row * columns + column) * 4]
           if (Math.min(arrow, disc) < -0.8) {
             shapePixels++
             if (red < 200) mismatches.push(`shape ${column},${row}: ${red}`)
@@ -119,5 +120,33 @@ describe('arrow primitive', () => {
       arrows.dispose()
       discs.dispose()
     }
+  })
+
+  it.each(BACKENDS)('cuts arrows at the near plane and hides discs behind it, with a reversed depth buffer too, on %s', async backend => {
+    const size = 128
+    const draw = async (reversedDepthBuffer: boolean) => {
+      const camera = new PerspectiveCamera(50, 1, 0.1, 100)
+      const arrows = new ArrowMesh(2, {shaftHalfWidth: 2, headLength: 0, headHalfWidth: 0})
+      const discs = new DiscMesh(2, {radius: 7})
+      // From ahead, on the left, past the camera on either side of it.
+      arrows.setArrow(0, new Vector3(-1, 0.5, -5), new Vector3(1, 0.5, 5), new Color(1, 0, 0))
+      arrows.setArrow(1, new Vector3(0.5, -0.5, 5), new Vector3(-1, -0.5, -5), new Color(0, 1, 0))
+      discs.setDisc(0, new Vector3(1, 0, -5), new Color(0, 0, 1))
+      discs.setDisc(1, new Vector3(1, 1, 5), new Color(1, 1, 1))
+      const scene = new Scene()
+      scene.add(arrows, discs)
+      arrows.viewWidth = discs.viewWidth = size
+      try {
+        return await readback(await getRenderer(backend, reversedDepthBuffer), scene, camera, size)
+      } finally {
+        arrows.dispose()
+        discs.dispose()
+      }
+    }
+    const [expected, reversed] = [await draw(false), await draw(true)]
+    for (const channel of [0, 1, 2]) expect(expected.filter((value, i) => i % 4 === channel && value > 200).length).toBeGreaterThan(50)
+    let differing = 0
+    for (let i = 0; i < expected.length; i++) if (Math.abs(expected[i] - reversed[i]) > 32) differing++
+    expect(differing).toBe(0)
   })
 })

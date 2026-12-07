@@ -2,7 +2,7 @@ import { Color, Object3D, Quaternion, Vector2, Vector3 } from 'three/webgpu'
 import { projectToPixels, worldPerPixelAt } from '../utils/camera.js'
 import { AXIS_COLORS } from '../primitives/arrow.js'
 import { eyeDirection, projectLine } from '../primitives/projected.js'
-import { LineMesh } from '../primitives/shapeMeshes.js'
+import { LineMesh, ShapeMesh } from '../primitives/shapeMeshes.js'
 import { AXIS_KEYS, AxisKey, TransformRegion, TransformSpace } from '../operators/transformShared.js'
 
 /**
@@ -254,6 +254,8 @@ export abstract class TransformGizmoGroup<Source = unknown> {
 
   /** The handles, sorted in place by `_draw`: far to near. */
   private _drawOrder: TransformHandle[] | null = null
+  /** The handles' and the guides' shapes. */
+  private readonly _shapes: ShapeMesh[] = []
 
   constructor(readonly style: TransformGizmoStyle) {}
 
@@ -270,6 +272,9 @@ export abstract class TransformGizmoGroup<Source = unknown> {
       guide.renderOrder = GIZMO_RENDER_ORDER - 1
       this.object.add(guide)
     }
+    this.object.traverse(child => {
+      if (child instanceof ShapeMesh) this._shapes.push(child)
+    })
   }
 
   /** Draws the guides of `source`, a running drag from one of its handles; null hides them. */
@@ -277,6 +282,7 @@ export abstract class TransformGizmoGroup<Source = unknown> {
 
   /** Projects and draws every handle for `frame`. */
   layout(frame: TransformGizmoFrame) {
+    for (const shape of this._shapes) shape.viewWidth = frame.width
     this._project(frame)
     this._draw(frame.hot)
   }

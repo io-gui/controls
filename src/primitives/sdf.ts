@@ -16,10 +16,13 @@ import {
 
 /**
  * How far clip-space `clip` lies in front of the near plane (`< 0` behind it), linear along a segment: `z` in WebGPU's
- * clip space, `z + w` in that of `WebGPURenderer`'s WebGL2 backend, whose near plane is at `z = -w`.
+ * clip space, `z + w` in that of `WebGPURenderer`'s WebGL2 backend, whose near plane is at `z = -w`, and `w - z` on either
+ * with a reversed depth buffer, which puts it at `z = w`.
  */
-export const nearPlaneDistance = Fn(([clip]: [Node<'vec4'>], builder: NodeBuilder) =>
-  builder.renderer.coordinateSystem === WebGLCoordinateSystem ? clip.z.add(clip.w) : clip.z)
+export const nearPlaneDistance = Fn(([clip]: [Node<'vec4'>], {renderer}: NodeBuilder) => {
+  if (renderer.reversedDepthBuffer) return clip.w.sub(clip.z)
+  return renderer.coordinateSystem === WebGLCoordinateSystem ? clip.z.add(clip.w) : clip.z
+})
 
 /**
  * Expands a constant-CSS-size 2D screen-facing quad centered at `worldPos`.

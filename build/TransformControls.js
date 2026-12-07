@@ -125,22 +125,28 @@ export class TransformControls extends Controls {
         if (domElement !== null)
             this.connect(domElement);
         debug: {
-            // Shapes draw in the renderer's CSS pixels, laid out and hit in the region's: they misalign where those differ.
+            // Shapes fill the target's viewport as they fill the region: they misalign where the proportions differ.
             let warned = false;
-            const checkRegion = (renderer) => {
-                if (warned || renderer.getRenderTarget() !== null)
+            const checkProportions = (renderer, _scene, camera) => {
+                if (warned || camera !== this.camera)
                     return;
-                renderer.getViewport(_viewport);
-                if (Math.abs(_viewport.z - this._frame.width) <= 1 && Math.abs(_viewport.w - this._frame.height) <= 1)
+                const target = renderer.getRenderTarget();
+                if (target !== null)
+                    _viewport.copy(target.viewport);
+                else
+                    renderer.getViewport(_viewport);
+                const { width, height } = this._frame;
+                const pixelRatio = _viewport.z / width;
+                // Both sizes are rounded.
+                if (Math.abs(_viewport.w - height * pixelRatio) <= 2 * Math.max(1, pixelRatio))
                     return;
                 warned = true;
-                console.warn(`TransformControls: the renderer draws ${_viewport.z}x${_viewport.w} CSS pixels where the controls lay out ` +
-                    `${this._frame.width}x${this._frame.height}; set \`viewport\` or the element's CSS size to the renderer's, or handles ` +
-                    'and hits misalign.');
+                console.warn(`TransformControls: the renderer draws ${_viewport.z}x${_viewport.w} pixels where the controls lay out ` +
+                    `${width}x${height}; give \`viewport\` or the element the renderer's proportions, or handles and hits misalign.`);
             };
             this._root.traverse(child => {
                 if (child.isMesh)
-                    child.onBeforeRender = checkRegion;
+                    child.onBeforeRender = checkProportions;
             });
         }
     }

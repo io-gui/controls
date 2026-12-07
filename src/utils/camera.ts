@@ -20,8 +20,11 @@ export function worldPerPixelAt(camera: ViewCamera, point: Vector3, height: numb
   return (orthographic.top - orthographic.bottom) / orthographic.zoom / height
 }
 
-/** Projects a world point to CSS pixels in a view of `width` x `height`; `z` keeps the NDC depth (-1..1 is in front). */
+/**
+ * Projects a world point to CSS pixels in a view of `width` x `height`; `z` is its NDC depth, -1..1 in front of the camera
+ * (a reversed depth, 1 near to 0 far, is turned around to -1..1).
+ */
 export function projectToPixels(camera: ViewCamera, point: Vector3, width: number, height: number, out: Vector3) {
   out.copy(point).project(camera)
-  return out.set((out.x + 1) / 2 * width, (1 - out.y) / 2 * height, out.z)
+  return out.set((out.x + 1) / 2 * width, (1 - out.y) / 2 * height, camera.reversedDepth ? 1 - 2 * out.z : out.z)
 }

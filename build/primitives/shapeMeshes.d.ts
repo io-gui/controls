@@ -11,10 +11,14 @@ export interface ShapeMeshOptions {
  * Instanced screen-space SDF shapes drawn in one call on top of the scene, with an optional outline. Sizes
  * are in CSS pixels and read every draw; instance data is in world space (identity object matrix, never culled).
  */
-declare abstract class ShapeMesh extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
+export declare abstract class ShapeMesh extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
     /** Outline width in CSS pixels. */
     outlineWidth: number;
     readonly outlineColor: Color;
+    /** CSS width of the view it is drawn for, which the target's viewport shows at any resolution. Set before it draws. */
+    viewWidth: number;
+    /** Physical pixels per CSS pixel of the target being drawn. */
+    protected readonly pixelRatio: Node<'float'>;
     protected readonly outlinePx: Node<'float'>;
     protected readonly outlineColorNode: Node<'vec3'>;
     constructor(geometry: BufferGeometry, count: number, name: string, options: ShapeMeshOptions);

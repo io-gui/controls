@@ -5,8 +5,6 @@ import { createFatLineBaseGeometry } from './fatLine.js';
 import { createQuadBaseGeometry, expandScreenQuad, sdCircle, sdSegment2D, sdfFill, sdfStroke } from './sdf.js';
 import { ditherAlpha } from './dither.js';
 import { BOX_FACES, sdConvexQuad, sdEllipse } from './projected.js';
-/** Physical pixels per CSS pixel of the renderer drawing (views render at the renderer's pixel ratio). */
-const pixelRatio = uniform(1).onRenderUpdate(({ renderer }) => renderer?.getPixelRatio());
 /**
  * Color of an outlined shape from its signed distance `sd` (physical pixels, `< 0` inside): `color` inside (with a `fill`,
  * a solid border and a translucent inside) and `outlineColor` in a band `outlinePx` wide around it. `color.w` scales it all
@@ -28,10 +26,14 @@ function shadeShape(sd, color, outlinePx, outlineColor, fill) {
  * Instanced screen-space SDF shapes drawn in one call on top of the scene, with an optional outline. Sizes
  * are in CSS pixels and read every draw; instance data is in world space (identity object matrix, never culled).
  */
-class ShapeMesh extends Mesh {
+export class ShapeMesh extends Mesh {
     /** Outline width in CSS pixels. */
     outlineWidth;
     outlineColor;
+    /** CSS width of the view it is drawn for, which the target's viewport shows at any resolution. Set before it draws. */
+    viewWidth = 0;
+    /** Physical pixels per CSS pixel of the target being drawn. */
+    pixelRatio;
     outlinePx;
     outlineColorNode;
     constructor(geometry, count, name, options) {
@@ -50,13 +52,14 @@ class ShapeMesh extends Mesh {
         this.matrixAutoUpdate = false;
         this.outlineWidth = options.outlineWidth ?? 0;
         this.outlineColor = new Color(options.outlineColor ?? 0x000000);
-        this.outlinePx = uniform(0).onObjectUpdate(() => this.outlineWidth).mul(pixelRatio);
+        this.pixelRatio = viewportSize.x.div(uniform(1).onObjectUpdate(() => this.viewWidth));
+        this.outlinePx = this.cssUniform(() => this.outlineWidth);
         this.outlineColorNode = uniform(this.outlineColor).rgb;
     }
     /** Billboard geometry would hit near the origin: shapes are hit-tested in screen space instead. */
     raycast() { }
     cssUniform(read) {
-        return uniform(0).onObjectUpdate(read).mul(pixelRatio);
+        return uniform(0).onObjectUpdate(read).mul(this.pixelRatio);
     }
     instanceAttribute(name, itemSize) {
         const attribute = new InstancedBufferAttribute(new Float32Array(this.count * itemSize), itemSize);
@@ -153,7 +156,7 @@ export class DiscMesh extends ShapeMesh {
         this._color.needsUpdate = true;
     }
 }
-/** Clip position of physical pixel `pixel` (y down) in the target being drawn, in front of everything. */
+/** Clip position of physical pixel `pixel` (y down) in the target being drawn. */
 function pixelToClip(pixel) {
     const ndc = pixel.div(viewportSize).mul(2.0).sub(1.0);
     return vec4(ndc.x, ndc.y.negate(), 0.0, 1.0);
@@ -195,7 +198,7 @@ export class RingMesh extends ScreenShapeMesh {
         const vColor = varyingProperty('vec4', 'vRingColor');
         this.material.vertexNode = Fn(() => {
             const corner = attribute('position', 'vec3').xy;
-            const ellipse = attribute('aEllipse', 'vec4').mul(pixelRatio);
+            const ellipse = attribute('aEllipse', 'vec4').mul(this.pixelRatio);
             const frame = attribute('aFrame', 'vec4');
             const radii = ellipse.zw;
             const local = corner.mul(radii.add(halfWidthPx.add(this.outlinePx).add(1.5)));
@@ -204,7 +207,7 @@ export class RingMesh extends ScreenShapeMesh {
             vLocal.assign(local);
             vScreen.assign(screen);
             vRadii.assign(radii);
-            const cut = attribute('aCut', 'vec4').mul(pixelRatio);
+            const cut = attribute('aCut', 'vec4').mul(this.pixelRatio);
             const normal = frame.zw;
             const support = length(radii.mul(vec2(dot(normal, axis), dot(normal, vec2(axis.y.negate(), axis.x)))));
             vCut.assign(cut);
@@ -262,8 +265,8 @@ export class QuadMesh extends ScreenShapeMesh {
         const vColor = varyingProperty('vec4', 'vQuadColor');
         this.material.vertexNode = Fn(() => {
             const corner = attribute('position', 'vec3').xy;
-            const cornersA = attribute('aCornersA', 'vec4').mul(pixelRatio);
-            const cornersB = attribute('aCornersB', 'vec4').mul(pixelRatio);
+            const cornersA = attribute('aCornersA', 'vec4').mul(this.pixelRatio);
+            const cornersB = attribute('aCornersB', 'vec4').mul(this.pixelRatio);
             const padding = this.outlinePx.add(1.5);
             const low = min(min(cornersA.xy, cornersA.zw), min(cornersB.xy, cornersB.zw)).sub(padding);
             const high = max(max(cornersA.xy, cornersA.zw), max(cornersB.xy, cornersB.zw)).add(padding);
@@ -315,7 +318,7 @@ export class LineMesh extends ScreenShapeMesh {
         const vColor = varyingProperty('vec4', 'vLineColor');
         this.material.vertexNode = Fn(() => {
             const corner = attribute('position', 'vec3').xy;
-            const segment = attribute('aSegment', 'vec4').mul(pixelRatio);
+            const segment = attribute('aSegment', 'vec4').mul(this.pixelRatio);
             const along = segment.zw.sub(segment.xy);
             const segmentLength = length(along);
             const axis = select(segmentLength.greaterThan(1e-3), along.div(max(segmentLength, float(1e-3))), vec2(1.0, 0.0));
@@ -324,7 +327,7 @@ export class LineMesh extends ScreenShapeMesh {
             const screen = segment.xy.add(segment.zw).mul(0.5).add(axis.mul(local.x)).add(vec2(axis.y.negate(), axis.x).mul(local.y));
             vScreen.assign(screen);
             vSegment.assign(segment);
-            vFadeCenter.assign(attribute('aFadeCenter', 'vec2').mul(pixelRatio));
+            vFadeCenter.assign(attribute('aFadeCenter', 'vec2').mul(this.pixelRatio));
             vColor.assign(attribute('aColor', 'vec4'));
             return pixelToClip(screen);
         })();
@@ -381,7 +384,7 @@ export class SectorMesh extends ScreenShapeMesh {
         const vColor = varyingProperty('vec4', 'vSectorColor');
         this.material.vertexNode = Fn(() => {
             const corner = attribute('position', 'vec3').xy;
-            const ellipse = attribute('aEllipse', 'vec4').mul(pixelRatio);
+            const ellipse = attribute('aEllipse', 'vec4').mul(this.pixelRatio);
             const frame = attribute('aFrame', 'vec4');
             const radii = ellipse.zw;
             const local = corner.mul(radii.add(this.outlinePx).add(1.5));
@@ -390,7 +393,7 @@ export class SectorMesh extends ScreenShapeMesh {
             vLocal.assign(local);
             vScreen.assign(screen);
             vRadii.assign(radii);
-            vOrigin.assign(frame.zw.mul(pixelRatio));
+            vOrigin.assign(frame.zw.mul(this.pixelRatio));
             vNormals.assign(attribute('aNormals', 'vec4'));
             vSpan.assign(attribute('aSpan', 'vec2'));
             vColor.assign(attribute('aColor', 'vec4'));

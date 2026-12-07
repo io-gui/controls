@@ -1,7 +1,8 @@
 import { BufferGeometry, Node } from 'three/webgpu';
 /**
  * How far clip-space `clip` lies in front of the near plane (`< 0` behind it), linear along a segment: `z` in WebGPU's
- * clip space, `z + w` in that of `WebGPURenderer`'s WebGL2 backend, whose near plane is at `z = -w`.
+ * clip space, `z + w` in that of `WebGPURenderer`'s WebGL2 backend, whose near plane is at `z = -w`, and `w - z` on either
+ * with a reversed depth buffer, which puts it at `z = w`.
  */
 export declare const nearPlaneDistance: import("three/tsl").FnNode<[Node<"vec4"> | import("three/webgpu").Vector4], Node<"float">>;
 /**

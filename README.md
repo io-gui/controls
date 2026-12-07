@@ -36,8 +36,8 @@ Requirements:
 - `WebGPURenderer` from `three/webgpu`, on either backend: WebGPU, or the WebGL2 one it falls back to. `WebGLRenderer`
   can't draw the gizmo's node materials.
 - With an import map, map `three/webgpu` and `three/tsl` (the package imports both), as three's WebGPU examples do.
-- The renderer's size is the canvas' CSS size (`renderer.setSize`): handles are drawn by the renderer's size and hit
-  by the canvas', so a canvas stretched by CSS misaligns them.
+- The renderer (or the render target) has the proportions of the canvas' CSS size, or of `viewport`, at any resolution:
+  a canvas stretched out of proportion by CSS misaligns handles and hits.
 
 ## Differences from three's TransformControls
 
@@ -91,7 +91,8 @@ Requirements:
 
 `pnpm dev` serves `index.html`: three's
 [`misc_controls_transform`](https://threejs.org/examples/#misc_controls_transform) example on `WebGPURenderer`, with
-"T" switching between three's `TransformControls` and this one (`?controls=three` starts with three's).
+"T" switching between three's `TransformControls` and this one (`?controls=three` starts with three's). It also runs
+from any static server, with **build/** and three from a CDN (the import map in `index.html`).
 
 ## Development
 
@@ -108,7 +109,7 @@ Requirements:
 ## Credits
 
 - The API, its behavior and the demo follow three.js' `TransformControls` and its `misc_controls_transform` example
-  (MIT License, three.js authors). `textures/crate.gif` is three.js' (MIT License).
+  (MIT License, three.js authors). The demo loads its crate texture from threejs.org.
 - The gizmos come from [io-gui](https://github.com/io-gui/io)'s `@io-gui/three` (MIT License).
 
 ## License

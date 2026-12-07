@@ -4,18 +4,21 @@ import { RenderTarget, WebGPURenderer, type Camera, type Object3D, Scene, type V
 export const BACKENDS = ['WebGPU', 'WebGL2'] as const
 export type Backend = typeof BACKENDS[number]
 
-const shared = new Map<Backend, Promise<WebGPURenderer>>()
+const shared = new Map<string, Promise<WebGPURenderer>>()
 
-/** One `WebGPURenderer` per backend for every test. */
-export function getRenderer(backend: Backend = 'WebGPU') {
-  let renderer = shared.get(backend)
+/** One `WebGPURenderer` per backend and depth direction for every test. */
+export function getRenderer(backend: Backend = 'WebGPU', reversedDepthBuffer = false) {
+  const key = `${backend} ${reversedDepthBuffer}`
+  let renderer = shared.get(key)
   if (renderer === undefined) {
     renderer = (async () => {
-      const created = new WebGPURenderer({antialias: false, forceWebGL: backend === 'WebGL2'})
+      const created = new WebGPURenderer({antialias: false, forceWebGL: backend === 'WebGL2', reversedDepthBuffer})
       await created.init()
+      // Off again on a WebGL2 without `EXT_clip_control`.
+      if (created.reversedDepthBuffer !== reversedDepthBuffer) throw new Error(`No reversed depth buffer on ${backend}`)
       return created
     })()
-    shared.set(backend, renderer)
+    shared.set(key, renderer)
   }
   return renderer
 }
