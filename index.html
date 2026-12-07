@@ -1,26 +1,47 @@
 <!DOCTYPE html>
-<html lang="en/US">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="google" content="notranslate" />
-    <meta content="text/html; charset=UTF-8" name="Content-Type" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>three-controls</title>
-    <style>
-      html, body {
-        width: 100%;
-        height: 100%;
-      }
-      body {
-        font-family: Clear Sans,Helvetica Neue,Arial,sans-serif;
-        text-align: center;
-        margin: 0 auto;
-        background: var(--io_bgColor);
-      }
-    </style>
-    <script src="index.js" type="module"></script>
-  </head>
-  <body>
-    <three-controls-demo></three-controls-demo>
-  </body>
+<html lang="en">
+	<head>
+		<title>io-gui-three-controls - transform controls</title>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+		<style>
+			body {
+				margin: 0;
+				background-color: #000;
+				color: #fff;
+				font-family: Monospace;
+				font-size: 13px;
+				line-height: 24px;
+				overscroll-behavior: none;
+			}
+			#info {
+				position: absolute;
+				top: 0px;
+				width: 100%;
+				padding: 10px;
+				box-sizing: border-box;
+				text-align: center;
+				user-select: none;
+				pointer-events: none;
+				z-index: 1;
+			}
+			b {
+				color: #ff0;
+			}
+		</style>
+	</head>
+	<body>
+
+		<div id="info">
+			"W" translate | "E" rotate | "R" scale | "+/-" adjust size<br />
+			"Q" toggle world/local space |  "Shift" hold to snap to grid<br />
+			"X" toggle X | "Y" toggle Y | "Z" toggle Z | "Spacebar" toggle enabled<br />
+			"Esc" reset current transform<br />
+			"C" toggle camera | "V" random zoom<br />
+			"T" toggle implementation: <b id="implementation"></b>
+		</div>
+
+		<script type="module" src="index.js"></script>
+
+	</body>
 </html>

@@ -1,7 +1,7 @@
-export * from './core/index.js';
-export * from './DragControls.js';
-export * from './MapControls.js';
-export * from './OrbitControls.js';
-export * from './TrackballControls.js';
-export * from './TransformControls.js';
-export * from './TransformHelper.js';
+/*!
+ * io-gui-three-controls
+ * Copyright (c) 2024-2026 Aleksandar (Aki) Rodic. MIT License.
+ * Drop-in replacement for three.js TransformControls (MIT, three.js authors).
+ */
+export { TransformControls } from './TransformControls.js';
+export type { TransformControlsAxis, TransformControlsEventMap, TransformControlsMode, TransformControlsPointer, TransformControlsRoot, } from './TransformControls.js';

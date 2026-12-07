@@ -1,630 +1,650 @@
-import { Object3D, Quaternion, Vector3, Matrix4, Intersection, OrthographicCamera } from 'three';
+import {
+  Controls,
+  Matrix4,
+  Object3D,
+  Quaternion,
+  Ray,
+  Raycaster,
+  Vector2,
+  Vector3,
+  Vector4,
+  type Camera,
+  type ColorRepresentation,
+  type Mesh,
+  type OrthographicCamera,
+} from 'three/webgpu'
+import { holdsActionKey } from './utils/actionKey.js'
+import type { ViewCamera } from './utils/camera.js'
+import { RotateGizmoGroup } from './gizmos/RotateGizmoGroup.js'
+import { ScaleGizmoGroup } from './gizmos/ScaleGizmoGroup.js'
+import { TranslateGizmoGroup } from './gizmos/TranslateGizmoGroup.js'
+import {
+  TransformGizmoGroup,
+  TransformHandle,
+  TransformHandleName,
+  TransformHandleSwitches,
+  createGizmoStyle,
+  gizmoLayout,
+} from './gizmos/transformGizmoShared.js'
+import { RotateOperator } from './operators/RotateOperator.js'
+import { ScaleOperator } from './operators/ScaleOperator.js'
+import { TranslateOperator } from './operators/TranslateOperator.js'
+import type { TransformOperator } from './operators/TransformOperator.js'
 
-import { PointerTracker } from './core/Pointers.js';
-import { AnyCameraType, UNIT } from './core/ControlsBase.js';
+export type TransformControlsMode = 'translate' | 'rotate' | 'scale'
 
-import { ControlsInteractive } from './core/ControlsInteractive.js';
-import { TransformHelper } from './TransformHelper.js';
+/** Name of the hovered or dragged handle, as three names it. */
+export type TransformControlsAxis = TransformHandleName
 
-function getFirstIntersection(intersections: Intersection[], includeInvisible: boolean): Intersection | null {
-  for (let i = 0; i < intersections.length; i ++) {
-    if (intersections[i].object.visible || includeInvisible) {
-      return intersections[i];
-    }
-  }
-  return null;
+/** A pointer as the `pointer*` methods take it: NDC in the region, and the button (`-1` for none, on moves). */
+export interface TransformControlsPointer {
+  x: number
+  y: number
+  button: number
 }
 
-// TODO: fix inverted scale rotation axis
+/**
+ * The accessors three defines, in its order: each dispatches `<name>-changed` and `change` when set to a new value, but
+ * `ReadonlyAccessorName`s.
+ */
+type AccessorName =
+  | 'camera' | 'object' | 'enabled' | 'axis' | 'mode' | 'translationSnap' | 'rotationSnap' | 'scaleSnap' | 'space' | 'size'
+  | 'dragging' | 'showX' | 'showY' | 'showZ' | 'showXY' | 'showYZ' | 'showXZ' | 'showXYZE' | 'showE'
+  | 'minX' | 'maxX' | 'minY' | 'maxY' | 'minZ' | 'maxZ'
+  | 'worldPosition' | 'worldPositionStart' | 'worldQuaternion' | 'worldQuaternionStart' | 'cameraPosition'
+  | 'cameraQuaternion' | 'pointStart' | 'pointEnd' | 'rotationAxis' | 'rotationAngle' | 'eye'
 
-class TransformControls extends ControlsInteractive {
-  static readonly isTransformControls = true;
-  static readonly type = 'TransformControls';
+/** Accessors for the vectors three updates in place: read-only here, as three's would take a vector it never updates. */
+type ReadonlyAccessorName =
+  | 'worldPosition' | 'worldPositionStart' | 'worldQuaternion' | 'worldQuaternionStart' | 'cameraPosition'
+  | 'cameraQuaternion' | 'pointStart' | 'pointEnd' | 'rotationAxis' | 'eye'
 
-  // TransformHelper API
+type AccessorEvents = {[Name in AccessorName as `${Name}-changed`]: {value: unknown}}
 
-  size = 1;
-  space: 'world' | 'local' = 'local';
-  showX = true;
-  showY = true;
-  showZ = true;
-  showE = true;
-  showTranslate = true;
-  showRotate = true;
-  showScale = true;
-  showOffset = true;
-  dithering = false;
+export interface TransformControlsEventMap extends AccessorEvents {
+  change: object
+  mouseDown: {mode: TransformControlsMode}
+  mouseUp: {mode: TransformControlsMode}
+  objectChange: object
+}
 
-  // TransformControls API
+/** Accessors three defines that `@types/three` leaves undeclared. */
+interface TransformControlsBookkeeping {
+  rotationAngle: number
+}
 
-  object?: Object3D;
+const MODES: readonly TransformControlsMode[] = ['translate', 'rotate', 'scale']
 
-  dragging = false;
-  active = false;
-  activeMode: 'translate' | 'rotate' | 'scale' | '' = '';
-  activeAxis: 'X' | 'Y' | 'Z' | 'XY' | 'YZ' | 'XZ' | 'XYZ' | 'XYZE' | 'XYZX' | 'XYZY' | 'XYZZ' | 'E' | '' = '';
-  translationSnap = 0;
-  rotationSnap = 0;
-  scaleSnap = 0;
-  minGrazingAngle = 30;
+const _raycaster = new Raycaster()
+const _ndc = new Vector2()
+const _scale = new Vector3()
+const _parentInverse = new Matrix4()
+const _viewport = new Vector4()
 
-  private readonly _pointStart = new Vector3();
-  private readonly _pointStartNorm = new Vector3();
-  private readonly _point = new Vector3();
-  private readonly _pointNorm = new Vector3();
-  private readonly _pointOffset = new Vector3();
+const _changeEvent = {type: 'change'} as const
+const _objectChangeEvent = {type: 'objectChange'} as const
+const _mouseDownEvent: {type: 'mouseDown'; mode: TransformControlsMode} = {type: 'mouseDown', mode: 'translate'}
+const _mouseUpEvent: {type: 'mouseUp'; mode: TransformControlsMode} = {type: 'mouseUp', mode: 'translate'}
 
-  private readonly _worldPositionStart = new Vector3();
-  private readonly _worldQuaternionStart = new Quaternion();
-  private readonly _worldScaleStart = new Vector3();
+/** three's `defineProperty`: an accessor on `controls` that dispatches `<name>-changed` and `change` on a new value. */
+function defineProperty(controls: TransformControls, name: Exclude<AccessorName, ReadonlyAccessorName>, defaultValue: unknown) {
+  const dispatcher = controls as unknown as {dispatchEvent(event: {type: string; value?: unknown}): void}
+  let value = defaultValue
+  Object.defineProperty(controls, name, {
+    get: () => value !== undefined ? value : defaultValue,
+    set: (next: unknown) => {
+      if (value === next) return
+      value = next
+      dispatcher.dispatchEvent({type: `${name}-changed`, value: next})
+      dispatcher.dispatchEvent(_changeEvent)
+    },
+  })
+}
 
-  private readonly _worldMatrix = new Matrix4();
-  private readonly _worldPosition = new Vector3();
-  private readonly _worldQuaternion = new Quaternion();
-  private readonly _worldQuaternionInv = new Quaternion();
-  private readonly _worldScale = new Vector3();
+/** A read-only accessor on `controls` for `vector`, which it updates in place: assigning one throws. */
+function defineReadonlyProperty(controls: TransformControls, name: ReadonlyAccessorName, vector: Vector3 | Quaternion) {
+  Object.defineProperty(controls, name, {get: () => vector})
+}
 
-  private readonly _matrixStart = new Matrix4();
-  private readonly _positionStart = new Vector3();
-  private readonly _quaternionStart = new Quaternion();
-  private readonly _quaternionStartInv = new Quaternion();
-  private readonly _scaleStart = new Vector3();
+/**
+ * Drop-in replacement for three's `TransformControls` (r187), drawn and dragged with io's transform gizmos: add
+ * `getHelper()` to the scene rendered by a `WebGPURenderer`. Handles keep a constant size in CSS pixels and are hit on
+ * screen; a drag reads the snaps and modifiers live (the action key inverts snapping, Shift constrains); Escape, the right
+ * button and a lost pointer cancel it.
+ */
+export class TransformControls extends Controls<TransformControlsEventMap> {
+  declare camera: Camera
+  declare axis: TransformControlsAxis | null
+  declare mode: TransformControlsMode
+  declare translationSnap: number | null
+  declare rotationSnap: number | null
+  declare scaleSnap: number | null
+  declare space: 'world' | 'local'
+  declare size: number
+  declare dragging: boolean
+  declare showX: boolean
+  declare showY: boolean
+  declare showZ: boolean
+  declare showXY: boolean
+  declare showYZ: boolean
+  declare showXZ: boolean
+  declare showXYZE: boolean
+  declare showE: boolean
+  declare minX: number
+  declare maxX: number
+  declare minY: number
+  declare maxY: number
+  declare minZ: number
+  declare maxZ: number
 
-  private readonly _matrix = new Matrix4();
-  private readonly _position = new Vector3();
-  private readonly _quaternion = new Quaternion();
-  private readonly _scale = new Vector3();
+  /**
+   * The viewport rectangle in CSS pixels, origin at the lower left of the element: set it when the renderer draws to a
+   * sub-rect, so the gizmo lays out and pointers map in it. Null: the whole element.
+   */
+  viewport: Vector4 | null = null
 
-  private readonly _rotationAxis = new Vector3();
+  private readonly _root: TransformControlsRoot
+  private readonly _style = createGizmoStyle()
+  /** `size` the style's layout is at. */
+  private _layoutSize = 1
+  private readonly _groups: Readonly<Record<TransformControlsMode, TransformGizmoGroup>>
+  private readonly _rotateOperator: RotateOperator
+  private readonly _operators: Readonly<Record<TransformControlsMode, TransformOperator<string>>>
+  /** The running drag, and its mode; null between drags. */
+  private _operator: TransformOperator<string> | null = null
+  private _dragMode: TransformControlsMode = 'translate'
+  /** The hovered or dragged handle, while `axis` names it. */
+  private _hot: TransformHandle | null = null
+  /** What the gizmo is laid out and hit for: the region (camera, CSS size), the switches and the lit handle. */
+  private readonly _frame: {
+    camera: ViewCamera
+    width: number
+    height: number
+    freezeFolds: boolean
+    switches: TransformHandleSwitches
+    hot: TransformHandle | null
+  }
+  /** The last pointer in CSS pixels in the region, its ray and its modifiers. */
+  private readonly _pointer = {x: 0, y: 0, ray: new Ray(), actionKey: false, shift: false}
+  private readonly _domPointer: TransformControlsPointer = {x: 0, y: 0, button: 0}
+  // Read-only accessors' values, updated in place.
+  private readonly _worldPosition = new Vector3()
+  private readonly _worldPositionStart = new Vector3()
+  private readonly _worldQuaternion = new Quaternion()
+  private readonly _worldQuaternionStart = new Quaternion()
+  private readonly _cameraPosition = new Vector3()
+  private readonly _cameraQuaternion = new Quaternion()
+  private readonly _pointStart = new Vector3()
+  private readonly _pointEnd = new Vector3()
+  private readonly _rotationAxis = new Vector3()
+  private readonly _eye = new Vector3()
 
-  private readonly _parentWorldPosition = new Vector3();
-  private readonly _parentWorldQuaternion = new Quaternion();
-  private readonly _parentWorldQuaternionInv = new Quaternion();
-  private readonly _parentWorldScale = new Vector3();
+  constructor(camera: Camera, domElement: HTMLElement | SVGElement | null = null) {
+    super(undefined as unknown as Object3D, domElement)
+    const style = this._style
+    this._root = new TransformControlsRoot(this, () => this._update())
+    this._groups = {translate: new TranslateGizmoGroup(style), rotate: new RotateGizmoGroup(style), scale: new ScaleGizmoGroup(style)}
+    for (const mode of MODES) this._root.add(this._groups[mode].object)
+    this._rotateOperator = new RotateOperator(style)
+    this._operators = {translate: new TranslateOperator(), rotate: this._rotateOperator, scale: new ScaleOperator()}
+    this._frame = {camera: camera as ViewCamera, width: 0, height: 0, freezeFolds: false, switches: this, hot: null}
 
-  private readonly _tempVector1 = new Vector3();
-  private readonly _tempVector2 = new Vector3();
-  private readonly _tempQuaternion = new Quaternion();
+    defineProperty(this, 'camera', camera)
+    defineProperty(this, 'object', undefined)
+    defineProperty(this, 'enabled', true)
+    defineProperty(this, 'axis', null)
+    defineProperty(this, 'mode', 'translate')
+    defineProperty(this, 'translationSnap', null)
+    defineProperty(this, 'rotationSnap', null)
+    defineProperty(this, 'scaleSnap', null)
+    defineProperty(this, 'space', 'world')
+    defineProperty(this, 'size', 1)
+    defineProperty(this, 'dragging', false)
+    defineProperty(this, 'showX', true)
+    defineProperty(this, 'showY', true)
+    defineProperty(this, 'showZ', true)
+    defineProperty(this, 'showXY', true)
+    defineProperty(this, 'showYZ', true)
+    defineProperty(this, 'showXZ', true)
+    defineProperty(this, 'showXYZE', true)
+    defineProperty(this, 'showE', true)
+    defineProperty(this, 'minX', -Infinity)
+    defineProperty(this, 'maxX', Infinity)
+    defineProperty(this, 'minY', -Infinity)
+    defineProperty(this, 'maxY', Infinity)
+    defineProperty(this, 'minZ', -Infinity)
+    defineProperty(this, 'maxZ', Infinity)
+    defineReadonlyProperty(this, 'worldPosition', this._worldPosition)
+    defineReadonlyProperty(this, 'worldPositionStart', this._worldPositionStart)
+    defineReadonlyProperty(this, 'worldQuaternion', this._worldQuaternion)
+    defineReadonlyProperty(this, 'worldQuaternionStart', this._worldQuaternionStart)
+    defineReadonlyProperty(this, 'cameraPosition', this._cameraPosition)
+    defineReadonlyProperty(this, 'cameraQuaternion', this._cameraQuaternion)
+    defineReadonlyProperty(this, 'pointStart', this._pointStart)
+    defineReadonlyProperty(this, 'pointEnd', this._pointEnd)
+    defineReadonlyProperty(this, 'rotationAxis', this._rotationAxis)
+    defineProperty(this, 'rotationAngle', 0)
+    defineReadonlyProperty(this, 'eye', this._eye)
 
-  private readonly _dirX = new Vector3(1, 0, 0);
-  private readonly _dirY = new Vector3(0, 1, 0);
-  private readonly _dirZ = new Vector3(0, 0, 1);
-  private readonly _normalVector = new Vector3();
-  private readonly _identityQuaternion = Object.freeze(new Quaternion());
+    if (domElement !== null) this.connect(domElement)
 
-  private readonly _viewportCameraPosition = new Vector3();
-  private readonly _viewportCameraQuaternion = new Quaternion();
-  private readonly _viewportCameraScale = new Vector3();
-  private readonly _viewportEye = new Vector3();
-
-  protected readonly _cameraHelpers: Map<AnyCameraType, TransformHelper> = new Map();
-
-  constructor(camera: AnyCameraType, domElement: HTMLElement) {
-    super(camera, domElement);
-
-    // Define properties with getters/setter
-    // Setting the defined property will automatically trigger change event
-
-    this.observeProperty('object');
-    this.observeProperty('activeAxis');
-    this.observeProperty('activeMode');
-    this.observeProperty('space',);
-    this.observeProperty('size');
-    this.observeProperty('active');
-    this.observeProperty('dragging');
-    this.observeProperty('showX');
-    this.observeProperty('showY');
-    this.observeProperty('showZ');
-    this.observeProperty('showE');
-    this.observeProperty('showTranslate');
-    this.observeProperty('showRotate');
-    this.observeProperty('showScale');
-    this.observeProperty('showOffset');
-    this.observeProperty('dithering');
-
-    // Deprecation warnings
-    Object.defineProperty(this, 'mode', {
-      set: () => {
-        console.warn('THREE.TransformControls: "mode" has been deprecated. Use showTranslate, showScale and showRotate.');
+    debug: {
+      // Shapes draw in the renderer's CSS pixels, laid out and hit in the region's: they misalign where those differ.
+      let warned = false
+      const checkRegion = (renderer: {getRenderTarget(): unknown; getViewport(target: Vector4): Vector4}) => {
+        if (warned || renderer.getRenderTarget() !== null) return
+        renderer.getViewport(_viewport)
+        if (Math.abs(_viewport.z - this._frame.width) <= 1 && Math.abs(_viewport.w - this._frame.height) <= 1) return
+        warned = true
+        console.warn(
+          `TransformControls: the renderer draws ${_viewport.z}x${_viewport.w} CSS pixels where the controls lay out ` +
+          `${this._frame.width}x${this._frame.height}; set \`viewport\` or the element's CSS size to the renderer's, or handles ` +
+          'and hits misalign.',
+        )
       }
-   });
-    Object.defineProperty(this, 'camera', {
-      get() {
-        return camera;
-      },
-      set(newCamera: AnyCameraType) {
-        const oldCamera = camera;
-        camera = newCamera;
-        newCamera !== oldCamera && this.cameraChanged(newCamera);
-      }
-   });
-    this.cameraChanged(camera);
+      this._root.traverse(child => {
+        if ((child as Mesh).isMesh) child.onBeforeRender = checkRegion
+      })
+    }
   }
-  cameraChanged(newCamera: AnyCameraType) {
-    if (this.children.length) this.remove(this.children[0]);
-    this.add(this.getHelper(newCamera));
+
+  override connect(element: HTMLElement | SVGElement) {
+    super.connect(element)
+    const target = element as HTMLElement
+    target.addEventListener('pointerdown', this._onPointerDown)
+    target.addEventListener('pointermove', this._onPointerHover)
+    target.addEventListener('pointerup', this._onPointerUp)
+    target.style.touchAction = 'none'
   }
-  getHelper(camera: AnyCameraType) {
-    // TODO: set helper camera and domElement automatically before onBeforeRender.
-    const helper = this._cameraHelpers.get(camera) || new TransformHelper(camera, this.domElement);
-    this._cameraHelpers.set(camera, helper);
-    return helper;
+
+  override disconnect() {
+    const element = this.domElement as HTMLElement | null
+    if (element === null) return
+    element.removeEventListener('pointerdown', this._onPointerDown)
+    element.removeEventListener('pointermove', this._onPointerHover)
+    element.removeEventListener('pointermove', this._onPointerMove)
+    element.removeEventListener('pointerup', this._onPointerUp)
+    element.removeEventListener('contextmenu', this._onContextMenu)
+    this._unlistenDrag(element)
+    element.style.touchAction = ''
   }
+
+  /** The helper to add to the scene: it shows and lays out the gizmo as it renders. */
+  getHelper() {
+    return this._root
+  }
+
+  /**
+   * Lays the helper out for `camera` (the helper does as it renders): three's bookkeeping (`worldPosition`, `eye`, ...),
+   * then the current mode's gizmo, hidden with no object or no region (no `domElement` and no `viewport`).
+   */
+  private _update() {
+    const object = this.object as Object3D | undefined
+    const camera = this.camera
+    if (object !== undefined) {
+      object.updateMatrixWorld()
+      if (object.parent === null) console.error('TransformControls: The attached 3D object must be a part of the scene graph.')
+      object.matrixWorld.decompose(this._worldPosition, this._worldQuaternion, _scale)
+    }
+    camera.updateMatrixWorld()
+    camera.matrixWorld.decompose(this._cameraPosition, this._cameraQuaternion, _scale)
+    if ((camera as OrthographicCamera).isOrthographicCamera) camera.getWorldDirection(this._eye).negate()
+    else this._eye.copy(this._cameraPosition).sub(this._worldPosition).normalize()
+    this._layout(object !== undefined)
+  }
+
+  pointerHover(pointer: TransformControlsPointer | null) {
+    if (this.object === undefined || this.dragging) return
+    this._update()
+    if (pointer !== null) this._setPointer(pointer)
+    const group = this._groups[this.mode]
+    const handle = group.object.visible ? group.handleAt(this._pointer.x, this._pointer.y) : null
+    this._hot = handle
+    this.axis = handle !== null ? handle.name : null
+  }
+
+  pointerDown(pointer: TransformControlsPointer | null) {
+    const object = this.object as Object3D | undefined
+    if (object === undefined || this.dragging || (pointer !== null && pointer.button !== 0) || this.axis === null) return
+    this._update()
+    if (pointer !== null) this._setPointer(pointer)
+    const mode = this.mode
+    const group = this._groups[mode]
+    const handle = this._hotHandle(group)
+    if (handle === null || !group.object.visible) return
+    const operator = this._operators[mode]
+    operator.start(object, handle.operatorAxis, this.space, this._frame, this._pointer, this._snapSetting(mode))
+    this._operator = operator
+    this._dragMode = mode
+    this._worldPositionStart.copy(this._worldPosition)
+    this._worldQuaternionStart.copy(this._worldQuaternion)
+    this._pointStart.copy(operator.pointStart)
+    this._pointEnd.copy(operator.pointEnd)
+    this.dragging = true
+    _mouseDownEvent.mode = mode
+    this.dispatchEvent(_mouseDownEvent)
+  }
+
+  pointerMove(pointer: TransformControlsPointer | null) {
+    if (this._operator === null || this.axis === null || !this.dragging || (pointer !== null && pointer.button !== -1)) return
+    if (pointer !== null) {
+      this._readRegion()
+      this._setPointer(pointer)
+    }
+    this._drag()
+  }
+
+  pointerUp(pointer: TransformControlsPointer | null) {
+    if (pointer !== null && pointer.button !== 0) return
+    this._stopDrag()
+    if (this.dragging && this.axis !== null) {
+      _mouseUpEvent.mode = this.mode
+      this.dispatchEvent(_mouseUpEvent)
+    }
+    this.dragging = false
+    this.axis = null
+  }
+
   override dispose() {
-    super.dispose();
-    this._cameraHelpers.forEach(helper => {
-      helper.dispose();
-   });
-    this._cameraHelpers.clear();
-  }
-  decomposeViewportCamera(camera: AnyCameraType) {
-    camera.matrixWorld.decompose(this._viewportCameraPosition, this._viewportCameraQuaternion, this._viewportCameraScale);
-    if (camera instanceof OrthographicCamera) {
-      this._viewportEye.set(0, 0, 1).applyQuaternion(this._viewportCameraQuaternion);
-    } else {
-      this._viewportEye.copy(this._viewportCameraPosition).sub(this._worldPosition).normalize();
-    }
-    return this._viewportEye;
-  }
-  override decomposeMatrices() {
-    super.decomposeMatrices();
-    if (this.object) {
-      this.object.updateMatrixWorld();
-      if (this.object.parent === null) {
-        console.error('TransformControls: The attached 3D object must be a part of the scene graph.');
-      } else {
-        this.object.parent.matrixWorld.decompose(this._parentWorldPosition, this._parentWorldQuaternion, this._parentWorldScale);
-        this._parentWorldQuaternionInv.copy(this._parentWorldQuaternion).invert();
-      }
-      this._matrix.copy(this.object.matrix);
-      this._matrix.decompose(this._position, this._quaternion, this._scale);
-
-      this._worldMatrix.copy(this.object.matrixWorld);
-      this._worldMatrix.decompose(this._worldPosition, this._worldQuaternion, this._worldScale);
-      this._worldQuaternionInv.copy(this._worldQuaternion).invert();
-    }
-
-    // This assumes TransformControls instance is in world frame.
-    this.position.copy(this._worldPosition);
-    this.quaternion.copy(this.space === 'local' ? this._worldQuaternion : this._identityQuaternion);
-  }
-  override changed() {
-    this._cameraHelpers.forEach(helper => {
-      helper.space = this.space;
-      helper.showX = this.showX;
-      helper.showY = this.showY;
-      helper.showZ = this.showZ;
-      helper.showE = this.showE;
-      helper.showTranslate = this.showTranslate;
-      helper.showRotate = this.showRotate;
-      helper.showScale = this.showScale;
-      helper.showOffset = this.showOffset;
-      helper.dithering = this.dithering;
-      helper.enabled = this.enabled;
-      helper.activeMode = this.activeMode;
-      helper.activeAxis = this.activeAxis;
-      helper.size = this.size;
-   });
-  }
-  getPlaneNormal(cameraQuaternion: Quaternion): Vector3 {
-    this._dirX.set(1, 0, 0).applyQuaternion(this.space === 'local' ? this._worldQuaternion : this._identityQuaternion);
-    this._dirY.set(0, 1, 0).applyQuaternion(this.space === 'local' ? this._worldQuaternion : this._identityQuaternion);
-    this._dirZ.set(0, 0, 1).applyQuaternion(this.space === 'local' ? this._worldQuaternion : this._identityQuaternion);
-    // Align the plane for current transform mode, axis and space.
-    switch (this.activeMode) {
-      case 'translate':
-      case 'scale':
-        switch (this.activeAxis) {
-          case 'X':
-            this._normalVector.set(0, 0, 1).applyQuaternion(cameraQuaternion).normalize().cross(this._dirX).cross(this._dirX);
-            break;
-          case 'Y':
-            this._normalVector.set(0, 0, 1).applyQuaternion(cameraQuaternion).normalize().cross(this._dirY).cross(this._dirY);
-            break;
-            case 'Z':
-            this._normalVector.set(0, 0, 1).applyQuaternion(cameraQuaternion).normalize().cross(this._dirZ).cross(this._dirZ);
-            break;
-          case 'XY':
-            this._normalVector.copy(this._dirZ);
-            break;
-          case 'YZ':
-            this._normalVector.copy(this._dirX);
-            break;
-          case 'XZ':
-            this._normalVector.copy(this._dirY);
-            break;
-          case 'XYZ':
-          case 'XYZX':
-          case 'XYZY':
-          case 'XYZZ':
-          case 'E':
-            this._normalVector.set(0, 0, 1).applyQuaternion(cameraQuaternion).normalize();
-            break;
-        }
-        break;
-      case 'rotate':
-      default:
-        // special case for rotate
-        this._normalVector.set(0, 0, 1).applyQuaternion(cameraQuaternion).normalize();
-    }
-    return this._normalVector;
+    this.disconnect()
+    for (const mode of MODES) this._groups[mode].dispose()
+    this._root.dispose()
   }
 
-  override onTrackedPointerHover(pointer: PointerTracker): void {
-    if (!this.object || this.active === true) return;
-
-    const camera = (this.xr && this.xr.isPresenting) ? this.camera : pointer.camera;
-
-    const helper = this.getHelper(camera);
-    const pickers = helper.children.filter((child: Object3D) => {
-      return child.userData.tag === 'picker';
-    });
-
-    const intersect = getFirstIntersection(pointer.intersectObjects(pickers), false);
-    if (intersect && !pointer.isSimulated) {
-      this.activeMode = intersect.object.userData.type;
-      this.activeAxis = intersect.object.userData.axis;
-    } else {
-      this.activeMode = '';
-      this.activeAxis = '';
-    }
+  /** Transforms `object` and shows the helper. */
+  attach(object: Object3D) {
+    if (object !== this.object) this._stopDrag()
+    this.object = object
+    this._root.visible = true
+    return this
   }
 
-  override onTrackedPointerDown(pointer: PointerTracker): void {
-    // TODO: Unhack! This enables axis reset/interrupt when simulated pointer is driving gesture with inertia.
-    this.activeAxis = '';
-    // TODO: consider triggering hover from Controls.js
-    // Simulates hover before down on touchscreen
-    this.onTrackedPointerHover(pointer);
-    // TODO: Unhack! This enables axis reset/interrupt when simulated pointer is driving gesture with inertia.
-    if (this.activeAxis === '') {
-      this.active = false;
-      this.dragging = false;
-    }
-
-    if (!this.object || this.dragging === true || pointer.button !== 0) return;
-
-    if (this.activeAxis !== '') {
-
-      let space = this.space;
-      if (this.activeMode === 'scale') {
-        space = 'local';
-      } else if (this.activeAxis === 'E' || this.activeAxis === 'XYZE' || this.activeAxis === 'XYZ') {
-        space = 'world';
-      }
-      if (space === 'local' && this.activeMode === 'rotate') {
-        const snap = this.rotationSnap;
-        if (this.activeAxis === 'X' && snap) this.object.rotation.x = Math.round(this.object.rotation.x / snap) * snap
-        if (this.activeAxis === 'Y' && snap) this.object.rotation.y = Math.round(this.object.rotation.y / snap) * snap
-        if (this.activeAxis === 'Z' && snap) this.object.rotation.z = Math.round(this.object.rotation.z / snap) * snap;
-      }
-      this.object.updateMatrixWorld();
-      if (this.object.parent) this.object.parent.updateMatrixWorld();
-
-      this._matrixStart.copy(this.object.matrix);
-      this._matrixStart.decompose(this._positionStart, this._quaternionStart, this._scaleStart);
-      this._quaternionStartInv.copy(this._quaternionStart).invert();
-
-      this._matrix.copy(this.object.matrix);
-      this._matrix.decompose(this._position, this._quaternion, this._scale);
-
-      this.object.matrixWorld.decompose(this._worldPositionStart, this._worldQuaternionStart, this._worldScaleStart);
-
-      this._rotationAxis.set(0, 0, 0);
-
-      this._cameraHelpers.forEach(helper => {
-        helper.positionOffset.set(0, 0, 0);
-        helper.quaternionOffset.identity();
-        helper.scaleOffset.set(0, 0, 0);
-     });
-
-      this.dispatchEvent({
-        type: 'start',
-        object: this.object,
-        matrixStart: this._matrixStart,
-        positionStart: this._positionStart,
-        quaternionStart: this._quaternionStart,
-        scaleStart: this._scaleStart,
-        matrix: this._matrix,
-        position: this._position,
-        quaternion: this._quaternion,
-        scale: this._scale,
-        axis: this.activeAxis,
-        mode: this.activeMode,
-     });
-
-      this.dragging = true;
-      this.active = true;
-    }
+  /** Releases the object and hides the helper. */
+  detach() {
+    this._stopDrag()
+    this.object = undefined as unknown as Object3D
+    this.axis = null
+    this._root.visible = false
+    return this
   }
 
-  override onTrackedPointerMove(pointer: PointerTracker): void {
-    const axis = this.activeAxis;
-    const mode = this.activeMode;
-    const object = this.object;
-    const camera = (this.xr && this.xr.isPresenting) ? this.camera : pointer.camera;
-
-    this.decomposeViewportCamera(camera);
-
-    let space = this.space;
-    if (mode === 'scale') {
-      space = 'local';
-    } else if (axis === 'E' || axis === 'XYZE' || axis === 'XYZ') {
-      space = 'world';
-    }
-    if (pointer.isSimulated) this.dragging = false;
-    if (!object || axis === '' || this.active === false || pointer.button !== 0) return;
-    this._plane.setFromNormalAndCoplanarPoint(this.getPlaneNormal(this._viewportCameraQuaternion), this._worldPositionStart);
-    const intersection = pointer.projectOnPlane(this._plane, this.minGrazingAngle);
-
-    if (!intersection) return; // TODO: handle intersection miss
-
-    this._pointStart.copy(intersection.start).sub(this._worldPositionStart);
-    this._point.copy(intersection.current).sub(this._worldPositionStart);
-    this._pointStartNorm.copy(this._pointStart).normalize();
-    this._pointNorm.copy(this._point).normalize();
-    this._pointOffset.copy(this._point).sub(this._pointStart);
-
-    if (mode === 'translate') {
-      // Apply translate
-      this._tempVector2.copy(this._pointOffset);
-      if (space === 'local') {
-        this._tempVector2.applyQuaternion(this._quaternionStartInv);
-      }
-
-      if (axis.indexOf('X') === - 1) this._tempVector2.x = 0
-      if (axis.indexOf('Y') === - 1) this._tempVector2.y = 0
-      if (axis.indexOf('Z') === - 1) this._tempVector2.z = 0;
-
-      if (space === 'local') {
-        this._tempVector2.applyQuaternion(this._quaternionStart).divide(this._parentWorldScale);
-      } else {
-        this._tempVector2.applyQuaternion(this._parentWorldQuaternionInv).divide(this._parentWorldScale);
-      }
-      object.position.copy(this._tempVector2).add(this._positionStart);
-      // Apply translation snap
-      if (this.translationSnap) {
-        if (space === 'local') {
-          object.position.applyQuaternion(this._tempQuaternion.copy(this._quaternionStart).invert());
-          if (axis.search('X') !== - 1) {
-            object.position.x = Math.round(object.position.x / this.translationSnap) * this.translationSnap;
-          }
-          if (axis.search('Y') !== - 1) {
-            object.position.y = Math.round(object.position.y / this.translationSnap) * this.translationSnap;
-          }
-          if (axis.search('Z') !== - 1) {
-            object.position.z = Math.round(object.position.z / this.translationSnap) * this.translationSnap;
-          }
-          object.position.applyQuaternion(this._quaternionStart);
-        }
-        if (space === 'world') {
-          if (object.parent) {
-            object.position.add(this._parentWorldPosition);
-          }
-          if (axis.search('X') !== - 1) {
-            object.position.x = Math.round(object.position.x / this.translationSnap) * this.translationSnap;
-          }
-          if (axis.search('Y') !== - 1) {
-            object.position.y = Math.round(object.position.y / this.translationSnap) * this.translationSnap;
-          }
-          if (axis.search('Z') !== - 1) {
-            object.position.z = Math.round(object.position.z / this.translationSnap) * this.translationSnap;
-          }
-          if (object.parent) {
-            object.position.sub(this._parentWorldPosition);
-          }
-        }
-      }
-    } else if (mode === 'scale') {
-      if (axis.search('XYZ') !== - 1) {
-        let d = this._point.length() / this._pointStart.length();
-        if (this._point.dot(this._pointStart) < 0) d *= - 1;
-        this._tempVector2.set(d, d, d);
-      } else {
-        this._tempVector1.copy(this._pointStart);
-        this._tempVector2.copy(this._point);
-        this._tempVector1.applyQuaternion(this._worldQuaternionInv);
-        this._tempVector2.applyQuaternion(this._worldQuaternionInv);
-        this._tempVector2.divide(this._tempVector1);
-        if (axis.search('X') === - 1) {
-          this._tempVector2.x = 1;
-        }
-        if (axis.search('Y') === - 1) {
-          this._tempVector2.y = 1;
-        }
-        if (axis.search('Z') === - 1) {
-          this._tempVector2.z = 1;
-        }
-      }
-      // Apply scale
-      object.scale.copy(this._scaleStart).multiply(this._tempVector2);
-      if (this.scaleSnap) {
-        if (axis.search('X') !== - 1) {
-          object.scale.x = Math.round(object.scale.x / this.scaleSnap) * this.scaleSnap || this.scaleSnap;
-        }
-        if (axis.search('Y') !== - 1) {
-          object.scale.y = Math.round(object.scale.y / this.scaleSnap) * this.scaleSnap || this.scaleSnap;
-        }
-        if (axis.search('Z') !== - 1) {
-          object.scale.z = Math.round(object.scale.z / this.scaleSnap) * this.scaleSnap || this.scaleSnap;
-        }
-      }
-    } else if (mode === 'rotate') {
-
-      let ROTATION_SPEED = (pointer.domElement.clientHeight / 720);
-      if (this.xr && this.xr.isPresenting) ROTATION_SPEED *= 5;
-      let angle = 0;
-
-      if (axis === 'E') {
-        this._rotationAxis.copy(this._viewportEye);
-        angle = this._point.angleTo(this._pointStart);
-        angle *= (this._pointNorm.cross(this._pointStartNorm).dot(this._viewportEye) < 0 ? 1 : - 1);
-      } else if (axis === 'XYZE') {
-
-        this._tempVector2.copy(this._pointStart).add(this._pointOffset);
-        const helper = this.getHelper(pointer.camera);
-        let lerp = this._tempVector2.length() / helper.sizeAttenuation;
-        lerp = Math.min(1, Math.pow(2 * Math.max(0, lerp - 0.03), 2));
-
-        this._tempVector2.cross(this._viewportEye).normalize();
-        this._tempVector1.copy(this._tempVector2).multiplyScalar(-1);
-
-        if (this._rotationAxis.length() === 0) lerp = 1;
-
-        const flip = this._rotationAxis.dot(this._tempVector2) > this._rotationAxis.dot(this._tempVector1);
-
-        this._rotationAxis.lerp(flip ? this._tempVector2 : this._tempVector1, lerp).normalize();
-        angle = this._pointOffset.dot(this._tempVector2.copy(this._rotationAxis).cross(this._viewportEye)) * ROTATION_SPEED;
-
-      } else if (axis === 'X' || axis === 'Y' || axis === 'Z') {
-        this._rotationAxis.copy(UNIT[axis]);
-        this._tempVector1.copy(UNIT[axis]);
-        if (space === 'local') {
-          this._tempVector1.applyQuaternion(this._worldQuaternion);
-        }
-        angle = this._pointOffset.dot(this._tempVector1.cross(this._viewportEye).normalize()) * ROTATION_SPEED;
-      }
-      // Apply rotation snap
-      if (this.rotationSnap) angle = Math.round(angle / this.rotationSnap) * this.rotationSnap;
-      // Apply rotat
-      if (space === 'local' && axis !== 'E' && axis !== 'XYZE') {
-        object.quaternion.copy(this._quaternionStart);
-        object.quaternion.multiply(this._tempQuaternion.setFromAxisAngle(this._rotationAxis, angle)).normalize();
-      } else {
-        this._rotationAxis.applyQuaternion(this._parentWorldQuaternionInv);
-        object.quaternion.copy(this._tempQuaternion.setFromAxisAngle(this._rotationAxis, angle));
-        object.quaternion.multiply(this._quaternionStart).normalize();
-      }
-    }
-    this.updateMatrixWorld();
-
-    this._matrix.copy(object.matrix);
-    this._matrix.decompose(this._position, this._quaternion, this._scale);
-
-    this._tempQuaternion.copy(this._quaternionStart).invert();
-    this._cameraHelpers.forEach(helper => {
-      helper.positionOffset.copy(this._position).sub(this._positionStart);
-      helper.quaternionOffset.copy(this._quaternion).multiply(this._tempQuaternion).normalize();
-      helper.scaleOffset.copy(this._scale).divide(this._scaleStart);
-   });
-
-    this.dispatchEvent({
-      type: 'transform',
-      object: this.object,
-      matrixStart: this._matrixStart,
-      positionStart: this._positionStart,
-      quaternionStart: this._quaternionStart,
-      scaleStart: this._scaleStart,
-      matrix: this._matrix,
-      position: this._position,
-      quaternion: this._quaternion,
-      scale: this._scale,
-      axis: this.activeAxis,
-      mode: this.activeMode,
-   });
-
-    this.dispatchEvent({ type: 'change'})
-
+  /** While dragging: restores the object's values at the press (`change`, `objectChange`) and drags on from the pointer. */
+  reset() {
+    const operator = this._operator
+    if (!this.enabled || !this.dragging || operator === null) return
+    operator.restore()
+    this.dispatchEvent(_changeEvent)
+    this.dispatchEvent(_objectChangeEvent)
+    this._readRegion()
+    operator.start(this.object, operator.axis, this.space, this._frame, this._pointer, this._snapSetting(this._dragMode))
+    this._pointStart.copy(operator.pointStart)
+    this._pointEnd.copy(operator.pointEnd)
   }
 
-  override onTrackedPointerUp(pointer: PointerTracker): void {
-    if (pointer.button > 0 || !this.object) return;
-    if (this.active) {
-
-      this._matrix.copy(this.object.matrix);
-      this._matrix.decompose(this._position, this._quaternion, this._scale);
-
-      this._cameraHelpers.forEach(helper => {
-        helper.positionOffset.set(0, 0, 0);
-        helper.quaternionOffset.identity();
-        helper.scaleOffset.set(0, 0, 0);
-     });
-
-      this.dispatchEvent({
-        type: 'end',
-        object: this.object,
-        matrixStart: this._matrixStart,
-        positionStart: this._positionStart,
-        quaternionStart: this._quaternionStart,
-        scaleStart: this._scaleStart,
-        matrix: this._matrix,
-        position: this._position,
-        quaternion: this._quaternion,
-        scale: this._scale,
-        axis: this.activeAxis,
-        mode: this.activeMode,
-     });
-    }
-    this.active = false;
-    this.dragging = false;
-    this.activeAxis = '';
-    this.activeMode = '';
+  /** The raycaster set from the camera and the last pointer, shared by all instances. Hits are tested on screen, not with it. */
+  getRaycaster() {
+    return _raycaster
   }
-  // Set current object
-  override attach(object: Object3D): this {
-    this.object = object;
-    this.visible = true;
-    this.updateMatrixWorld();
-    return this;
-  }
-  // Detatch from object
-  detach(): this {
-    this.object = undefined;
-    this.visible = false;
-    this.activeAxis = '';
-    return this;
-  }
-  // TODO: deprecate
+
   getMode() {
-    console.warn('THREE.TransformControls: getMode function has been deprecated. Use showTranslate, showScale and showRotate.');
+    return this.mode
   }
-  setMode(mode: 'translate' | 'rotate' | 'scale') {
-    console.warn('THREE.TransformControls: setMode function has been deprecated. Use showTranslate, showScale and showRotate.');
-    this.showTranslate = mode === 'translate';
-    this.showRotate = mode === 'rotate';
-    this.showScale = mode === 'scale';
+
+  setMode(mode: TransformControlsMode) {
+    this.mode = mode
   }
-  setTranslationSnap(translationSnap: number) {
-    console.warn('THREE.TransformControls: setTranslationSnap function has been deprecated.');
-    this.translationSnap = translationSnap;
+
+  setTranslationSnap(translationSnap: number | null) {
+    this.translationSnap = translationSnap
   }
-  setRotationSnap(rotationSnap: number) {
-    console.warn('THREE.TransformControls: setRotationSnap function has been deprecated.');
-    this.rotationSnap = rotationSnap;
+
+  /** In radians. */
+  setRotationSnap(rotationSnap: number | null) {
+    this.rotationSnap = rotationSnap
   }
-  setScaleSnap(scaleSnap: number) {
-    console.warn('THREE.TransformControls: setScaleSnap function has been deprecated.');
-    this.scaleSnap = scaleSnap;
+
+  setScaleSnap(scaleSnap: number | null) {
+    this.scaleSnap = scaleSnap
   }
+
   setSize(size: number) {
-    console.warn('THREE.TransformControls: setSize function has been deprecated.');
-    this.size = size;
+    this.size = size
   }
+
   setSpace(space: 'world' | 'local') {
-    console.warn('THREE.TransformControls: setSpace function has been deprecated.');
-    this.space = space;
+    this.space = space
   }
-  update() {
-    console.warn('THREE.TransformControls: update function has been deprecated.');
+
+  /** Sets the X / Y / Z handle colors and the hovered or dragged handle's (`active`), in place. */
+  setColors(xAxis: ColorRepresentation, yAxis: ColorRepresentation, zAxis: ColorRepresentation, active: ColorRepresentation) {
+    const colors = this._style.colors
+    colors.x.set(xAxis)
+    colors.y.set(yAxis)
+    colors.z.set(zAxis)
+    colors.highlight.set(active)
   }
-  override addEventListener(type: string, listener: (event: Event) => void): void {
-    if (type === 'mouseDown') {
-      console.warn(`You are using deprecated "${type}" event. Use "start" event instead.`);
-      super.addEventListener('start', listener);
-      return;
+
+  /** Lays the current mode's gizmo out for the region, the others hidden. */
+  private _layout(attached: boolean) {
+    for (const mode of MODES) this._groups[mode].object.visible = false
+    if (!attached || !this._readRegion()) return
+    if (this._layoutSize !== this.size) {
+      this._style.layout = gizmoLayout(this.size)
+      this._layoutSize = this.size
     }
-    if (type === 'mouseUp') {
-      console.warn(`You are using deprecated "${type}" event. Use "end" event instead.`);
-      super.addEventListener('end', listener);
-      return;
+    const mode = this.mode
+    const group = this._groups[mode]
+    group.object.visible = true
+    group.pivot.copy(this._worldPosition)
+    group.space = this.space
+    if (this.space === 'local') group.orientation.copy(this._worldQuaternion)
+    else group.orientation.identity()
+    const frame = this._frame
+    frame.freezeFolds = this.dragging
+    frame.hot = this.enabled ? this._hotHandle(group) : null
+    group.layout(frame)
+    const operator = this._operator
+    group.drawGuides(operator !== null && this._dragMode === mode ? operator : null, frame)
+  }
+
+  /** The handle of `group` that `axis` names: the hovered one, else the first of that name. */
+  private _hotHandle(group: TransformGizmoGroup) {
+    const axis = this.axis
+    if (axis === null) return null
+    if (this._hot !== null && this._hot.name === axis && group.handles.includes(this._hot)) return this._hot
+    this._hot = null
+    for (const handle of group.handles) {
+      if (handle.name === axis) {
+        this._hot = handle
+        break
+      }
     }
-    if (type === 'objectChange') {
-      console.warn(`You are using deprecated "${type}" event. Use "changed" event instead.`);
-      super.addEventListener('changed', listener);
-      return;
+    return this._hot
+  }
+
+  /** Follows the pointer and modifiers: writes the object and the bookkeeping, then dispatches `change` and `objectChange`. */
+  private _drag() {
+    const operator = this._operator!
+    const mode = this._dragMode
+    operator.update(this._pointer, this._snapSetting(mode))
+    if (mode === 'translate') {
+      const position = this.object.position
+      position.x = Math.max(this.minX, Math.min(this.maxX, position.x))
+      position.y = Math.max(this.minY, Math.min(this.maxY, position.y))
+      position.z = Math.max(this.minZ, Math.min(this.maxZ, position.z))
     }
-    super.addEventListener(type, listener);
+    this._pointEnd.copy(operator.pointEnd)
+    if (mode === 'rotate') {
+      const bookkeeping: TransformControlsBookkeeping = this as unknown as TransformControlsBookkeeping
+      this._rotationAxis.copy(this._rotateOperator.worldAxis)
+      bookkeeping.rotationAngle = this._rotateOperator.angle
+    }
+    this.dispatchEvent(_changeEvent)
+    this.dispatchEvent(_objectChangeEvent)
+  }
+
+  /** Cancels the running drag (io): restores the object's values at the press, then ends it as a release does. */
+  private _cancel() {
+    const operator = this._operator
+    if (operator === null) return
+    operator.restore()
+    this.dispatchEvent(_changeEvent)
+    this.dispatchEvent(_objectChangeEvent)
+    this.pointerUp(null)
+  }
+
+  /** Ends the running drag's operator and its listeners; `dragging` and `axis` stay. */
+  private _stopDrag() {
+    if (this._operator === null) return
+    this._operator.end()
+    this._operator = null
+    const element = this.domElement as HTMLElement | null
+    if (element !== null) this._unlistenDrag(element)
+  }
+
+  private _unlistenDrag(element: HTMLElement) {
+    element.ownerDocument.removeEventListener('keydown', this._onKey)
+    element.ownerDocument.removeEventListener('keyup', this._onKey)
+    element.removeEventListener('pointercancel', this._onPointerCancel)
+  }
+
+  private _snapSetting(mode: TransformControlsMode) {
+    const snap = mode === 'translate' ? this.translationSnap : mode === 'rotate' ? this.rotationSnap : this.scaleSnap
+    return snap ?? 0
+  }
+
+  /** Reads the region: the camera, and the CSS size of `viewport`, else of the element. Whether it has an area. */
+  private _readRegion() {
+    const frame = this._frame
+    const viewport = this.viewport
+    const element = this.domElement
+    frame.camera = this.camera as ViewCamera
+    if (viewport !== null) {
+      frame.width = viewport.z
+      frame.height = viewport.w
+    } else if (element !== null) {
+      frame.width = element.clientWidth
+      frame.height = element.clientHeight
+    } else {
+      frame.width = frame.height = 0
+    }
+    return frame.width > 0 && frame.height > 0
+  }
+
+  /** Takes `pointer` (NDC in the region, as last read): CSS pixels in it, and the ray, set on the shared raycaster. */
+  private _setPointer(pointer: TransformControlsPointer) {
+    _raycaster.setFromCamera(_ndc.set(pointer.x, pointer.y), this.camera)
+    this._pointer.ray.copy(_raycaster.ray)
+    this._pointer.x = (pointer.x + 1) / 2 * this._frame.width
+    this._pointer.y = (1 - pointer.y) / 2 * this._frame.height
+  }
+
+  private _readModifiers(event: MouseEvent | KeyboardEvent) {
+    this._pointer.shift = event.shiftKey
+    this._pointer.actionKey = holdsActionKey(event)
+  }
+
+  /** three's `getPointer`: `event` in NDC of the region (`viewport`, else the element); its center under pointer lock. */
+  private _getPointer(event: PointerEvent) {
+    const element = this.domElement!
+    const pointer = this._domPointer
+    pointer.button = event.button
+    if (element.ownerDocument.pointerLockElement) {
+      pointer.x = pointer.y = 0
+      return pointer
+    }
+    const rect = element.getBoundingClientRect()
+    const viewport = this.viewport
+    const originX = viewport !== null ? viewport.x : 0
+    const originY = viewport !== null ? rect.height - viewport.y - viewport.w : 0
+    const width = viewport !== null ? viewport.z : rect.width
+    const height = viewport !== null ? viewport.w : rect.height
+    pointer.x = (event.clientX - rect.left - originX) / width * 2 - 1
+    pointer.y = -(event.clientY - rect.top - originY) / height * 2 + 1
+    return pointer
+  }
+
+  private readonly _onPointerDown = (event: PointerEvent) => {
+    if (!this.enabled) return
+    const element = this.domElement as HTMLElement
+    if (!element.ownerDocument.pointerLockElement) element.setPointerCapture(event.pointerId)
+    element.addEventListener('pointermove', this._onPointerMove)
+    this._readModifiers(event)
+    this.pointerHover(this._getPointer(event))
+    this.pointerDown(this._getPointer(event))
+    if (this._operator === null) return
+    element.ownerDocument.addEventListener('keydown', this._onKey)
+    element.ownerDocument.addEventListener('keyup', this._onKey)
+    element.addEventListener('pointercancel', this._onPointerCancel)
+    element.addEventListener('contextmenu', this._onContextMenu)
+  }
+
+  private readonly _onPointerHover = (event: PointerEvent) => {
+    if (!this.enabled || (event.pointerType !== 'mouse' && event.pointerType !== 'pen')) return
+    this.pointerHover(this._getPointer(event))
+  }
+
+  private readonly _onPointerMove = (event: PointerEvent) => {
+    if (!this.enabled) return
+    this._readModifiers(event)
+    // A right-button chord cancels the drag.
+    if (this._operator !== null && event.buttons & 2) this._cancel()
+    else this.pointerMove(this._getPointer(event))
+  }
+
+  private readonly _onPointerUp = (event: PointerEvent) => {
+    if (!this.enabled) return
+    const element = this.domElement as HTMLElement
+    element.releasePointerCapture(event.pointerId)
+    element.removeEventListener('pointermove', this._onPointerMove)
+    // Windows shows the context menu as the right button is released, after this: prevented then.
+    if (event.button !== 2) element.removeEventListener('contextmenu', this._onContextMenu)
+    this.pointerUp(this._getPointer(event))
+  }
+
+  private readonly _onPointerCancel = () => {
+    if (!this.enabled) return
+    const element = this.domElement as HTMLElement
+    element.removeEventListener('pointermove', this._onPointerMove)
+    this._cancel()
+  }
+
+  /** Escape cancels the drag; a modifier pressed or released alone drags on at once. */
+  private readonly _onKey = (event: KeyboardEvent) => {
+    if (!this.enabled || this._operator === null) return
+    if (event.type === 'keydown' && event.key === 'Escape') {
+      this._cancel()
+      return
+    }
+    if (event.shiftKey === this._pointer.shift && holdsActionKey(event) === this._pointer.actionKey) return
+    this._readModifiers(event)
+    this._drag()
+  }
+
+  /** From a drag's press until every button is up (a cancel with the right button). */
+  private readonly _onContextMenu = (event: Event) => {
+    event.preventDefault()
+    if (!this.dragging) this.domElement!.removeEventListener('contextmenu', this._onContextMenu)
   }
 }
 
-export { TransformControls };
+/** The helper: holds the gizmo, and lays it out with `update` as the scene updates its matrices. */
+export class TransformControlsRoot extends Object3D {
+  readonly isTransformControlsRoot = true
+  controls: TransformControls
+  private readonly _update: () => void
+
+  constructor(controls: TransformControls, update: () => void) {
+    super()
+    this.controls = controls
+    this._update = update
+    this.visible = false
+  }
+
+  override updateMatrixWorld(force?: boolean) {
+    this._update()
+    // Cancels the parent's transform, so the gizmo stays world-aligned.
+    if (this.parent) _parentInverse.copy(this.parent.matrixWorld).invert().decompose(this.position, this.quaternion, this.scale)
+    super.updateMatrixWorld(force)
+  }
+}
