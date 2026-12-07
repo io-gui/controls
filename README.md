@@ -91,7 +91,8 @@ Requirements:
 
 `pnpm dev` serves `index.html`: three's
 [`misc_controls_transform`](https://threejs.org/examples/#misc_controls_transform) example on `WebGPURenderer`, with
-"T" switching between three's `TransformControls` and this one (`?controls=three` starts with three's).
+"T" switching between three's `TransformControls` and this one (`?controls=three` starts with three's). It also runs
+from any static server, with **build/** and three from a CDN (the import map in `index.html`).
 
 ## Development
 

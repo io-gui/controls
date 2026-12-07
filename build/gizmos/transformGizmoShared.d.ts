@@ -197,6 +197,8 @@ export declare abstract class TransformGizmoGroup<Source = unknown> {
     readonly pivotPixels: Vector2;
     /** The handles, sorted in place by `_draw`: far to near. */
     private _drawOrder;
+    /** The handles' and the guides' shapes. */
+    private readonly _shapes;
     constructor(style: TransformGizmoStyle);
     /** Whether `handle` shows at all in the current `space` (scale hides its axis handles in world space). */
     protected isShown(handle: TransformHandle): boolean;

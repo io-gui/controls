@@ -2,7 +2,7 @@ import { Color, Object3D, Quaternion, Vector2, Vector3 } from 'three/webgpu';
 import { projectToPixels, worldPerPixelAt } from '../utils/camera.js';
 import { AXIS_COLORS } from '../primitives/arrow.js';
 import { eyeDirection, projectLine } from '../primitives/projected.js';
-import { LineMesh } from '../primitives/shapeMeshes.js';
+import { LineMesh, ShapeMesh } from '../primitives/shapeMeshes.js';
 import { AXIS_KEYS } from '../operators/transformShared.js';
 /**
  * CSS-pixel layout of the move, rotate and scale gizmos at `size` (1: tuned by eye in io): distances from the pivot.
@@ -168,6 +168,8 @@ export class TransformGizmoGroup {
     pivotPixels = new Vector2();
     /** The handles, sorted in place by `_draw`: far to near. */
     _drawOrder = null;
+    /** The handles' and the guides' shapes. */
+    _shapes = [];
     constructor(style) {
         this.style = style;
     }
@@ -184,9 +186,15 @@ export class TransformGizmoGroup {
             guide.renderOrder = GIZMO_RENDER_ORDER - 1;
             this.object.add(guide);
         }
+        this.object.traverse(child => {
+            if (child instanceof ShapeMesh)
+                this._shapes.push(child);
+        });
     }
     /** Projects and draws every handle for `frame`. */
     layout(frame) {
+        for (const shape of this._shapes)
+            shape.viewWidth = frame.width;
         this._project(frame);
         this._draw(frame.hot);
     }

@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { Color, Object3D, OrthographicCamera, Quaternion, Scene, Vector2, Vector3 } from 'three/webgpu'
+import { Color, OrthographicCamera, Quaternion, Scene, Vector2, Vector3 } from 'three/webgpu'
 import { BACKENDS, getRenderer, readback } from '../test/renderer.js'
 import { ScreenCut, ScreenEllipse, ScreenSector, boxDistance, projectBox, quadDistance, ringDistance, sectorDistance, segmentDistance as lineDistance } from './projected.js'
-import { BoxMesh, LineMesh, QuadMesh, RingMesh, SectorMesh } from './shapeMeshes.js'
+import { BoxMesh, LineMesh, QuadMesh, RingMesh, SectorMesh, type ShapeMesh } from './shapeMeshes.js'
 
+/** CSS pixels across the view. */
 const SIZE = 128
+/** Pixels of the target per CSS pixel. */
+const PIXEL_RATIO = 2
 const RED = new Color(1, 0, 0)
 
 /** The camera `drawRed` draws with: two world units across the target. */
@@ -23,26 +26,22 @@ function segmentDistance(x: number, y: number, a: Vector2, b: Vector2) {
 }
 
 describe.each(BACKENDS)('screen-space shape meshes, on %s', backend => {
-  /**
-   * Draws `objects` over black into a SIZE x SIZE target; returns the red channel per pixel, rows from the top. `write`
-   * sets their instance data in CSS pixels, at the renderer's pixel ratio.
-   */
-  async function drawRed(write: (pixelRatio: number) => void, ...objects: Object3D[]) {
-    const renderer = await getRenderer(backend)
+  /** Draws `shapes`, laid out in a view of SIZE x SIZE CSS pixels, over black; returns the target's red channel, rows from the top. */
+  async function drawRed(...shapes: ShapeMesh[]) {
     const scene = new Scene()
-    scene.add(...objects)
-    const pixelRatio = renderer.getPixelRatio()
-    write(pixelRatio)
-    const pixels = await readback(renderer, scene, drawCamera(), SIZE)
-    return {red: (column: number, row: number) => pixels[(row * SIZE + column) * 4], pixelRatio}
+    scene.add(...shapes)
+    for (const shape of shapes) shape.viewWidth = SIZE
+    const pixels = await readback(await getRenderer(backend), scene, drawCamera(), SIZE * PIXEL_RATIO)
+    return pixels.filter((_, i) => i % 4 === 0)
   }
 
-  /** Calls `visit` with each pixel's CSS-pixel center and red value. */
-  function forEachPixel(drawn: Awaited<ReturnType<typeof drawRed>>, visit: (x: number, y: number, red: number, label: string) => void) {
-    for (let row = 0; row < SIZE; row++) {
-      for (let column = 0; column < SIZE; column++) {
-        visit((column + 0.5) / drawn.pixelRatio, (row + 0.5) / drawn.pixelRatio, drawn.red(column, row), `${column},${row}`)
-      }
+  /** Calls `visit` with each pixel's center in CSS pixels and red value. */
+  function forEachPixel(drawn: Uint8Array, visit: (x: number, y: number, red: number, label: string) => void) {
+    const columns = SIZE * PIXEL_RATIO
+    for (const [i, red] of drawn.entries()) {
+      const column = i % columns
+      const row = Math.floor(i / columns)
+      visit((column + 0.5) / PIXEL_RATIO, (row + 0.5) / PIXEL_RATIO, red, `${column},${row}`)
     }
   }
 
@@ -51,33 +50,28 @@ describe.each(BACKENDS)('screen-space shape meshes, on %s', backend => {
     const cut = new ScreenCut()
     const flatCut = new ScreenCut()
     const cuts = [undefined, cut, flatCut]
-    const corners = [new Vector2(), new Vector2(), new Vector2(), new Vector2()]
+    const corners = [new Vector2(76, 78), new Vector2(114, 84), new Vector2(110, 116), new Vector2(72, 112)]
     const rings = new RingMesh(3, {halfWidth: 3, outlineWidth: 1})
     const quads = new QuadMesh(1, {fillOpacity: 0.3, borderWidth: 2, outlineWidth: 1})
-    // Laid out in physical pixels of the target.
-    const write = (pixelRatio: number) => {
-      const css = (value: number) => value / pixelRatio
-      ellipses[0].center.set(css(36), css(36))
-      ellipses[0].radii.set(css(22), css(12))
-      ellipses[0].angle = 0.4
-      ellipses[1].setCircle(css(98), css(30), css(16))
-      ellipses[2].center.set(css(36), css(96))
-      ellipses[2].radii.set(css(24), 0)
-      ellipses[2].angle = 0.2
-      cut.start.set(css(82), css(30))
-      cut.end.set(css(114), css(30))
-      cut.normal.set(0, 1)
-      // Along the flat ring: a ring seen edge-on, drawn on both sides of its cut.
-      const along = new Vector2(Math.cos(0.2), Math.sin(0.2))
-      flatCut.start.copy(ellipses[2].center).addScaledVector(along, -css(24))
-      flatCut.end.copy(ellipses[2].center).addScaledVector(along, css(24))
-      flatCut.normal.set(-along.y, along.x)
-      for (const [i, corner] of [[76, 78], [114, 84], [110, 116], [72, 112]].entries()) corners[i].set(css(corner[0]), css(corner[1]))
-      for (const [i, ellipse] of ellipses.entries()) rings.setRing(i, ellipse, RED, 1, cuts[i])
-      quads.setQuad(0, corners, RED)
-    }
+    ellipses[0].center.set(36, 36)
+    ellipses[0].radii.set(22, 12)
+    ellipses[0].angle = 0.4
+    ellipses[1].setCircle(98, 30, 16)
+    ellipses[2].center.set(36, 96)
+    ellipses[2].radii.set(24, 0)
+    ellipses[2].angle = 0.2
+    cut.start.set(82, 30)
+    cut.end.set(114, 30)
+    cut.normal.set(0, 1)
+    // Along the flat ring: a ring seen edge-on, drawn on both sides of its cut.
+    const along = new Vector2(Math.cos(0.2), Math.sin(0.2))
+    flatCut.start.copy(ellipses[2].center).addScaledVector(along, -24)
+    flatCut.end.copy(ellipses[2].center).addScaledVector(along, 24)
+    flatCut.normal.set(-along.y, along.x)
+    for (const [i, ellipse] of ellipses.entries()) rings.setRing(i, ellipse, RED, 1, cuts[i])
+    quads.setQuad(0, corners, RED)
     try {
-      const drawn = await drawRed(write, rings, quads)
+      const drawn = await drawRed(rings, quads)
       const halfWidth = 3
       const mismatches: string[] = []
       const counts = {ring: 0, fill: 0, border: 0}
@@ -109,37 +103,27 @@ describe.each(BACKENDS)('screen-space shape meshes, on %s', backend => {
   })
 
   it('draws lines and sectors on the GPU where the CPU distance says: strokes fading from a center, sector fills and edges', async () => {
-    const start = new Vector2()
-    const end = new Vector2()
-    const fadeCenter = new Vector2()
-    const lines = new LineMesh(1, {halfWidth: 2, outlineWidth: 1})
+    const start = new Vector2(8, 12)
+    const end = new Vector2(120, 12)
+    const fadeCenter = new Vector2(20, 12)
+    const fadeFrom = 40
+    const fadeTo = 70
+    const lines = new LineMesh(1, {halfWidth: 2, fadeFrom, fadeTo, outlineWidth: 1})
     const ellipses = [new ScreenEllipse(), new ScreenEllipse()]
     const sectors = [new ScreenSector(), new ScreenSector()]
     const sectorMesh = new SectorMesh(2, {fillOpacity: 0.3, borderWidth: 2, outlineWidth: 1})
-    let fadeFrom = 0
-    let fadeTo = 0
-    // Laid out in physical pixels of the target.
-    const write = (pixelRatio: number) => {
-      const css = (value: number) => value / pixelRatio
-      const point = (x: number, y: number) => new Vector2(css(x), css(y))
-      start.set(css(8), css(12))
-      end.set(css(120), css(12))
-      fadeCenter.set(css(20), css(12))
-      fadeFrom = lines.fadeFrom = css(40)
-      fadeTo = lines.fadeTo = css(70)
-      lines.setLine(0, start, end, fadeCenter, RED)
-      // A quarter of an ellipse whose 3D center lands off its center (perspective), and three quarters of a circle.
-      ellipses[0].center.set(css(36), css(80))
-      ellipses[0].radii.set(css(26), css(16))
-      ellipses[0].angle = 0.3
-      ellipses[0].origin.set(css(40), css(82))
-      sectors[0].set(ellipses[0].origin, point(70, 82), point(40, 40), -1, false)
-      ellipses[1].setCircle(css(96), css(88), css(24))
-      sectors[1].set(ellipses[1].origin, point(120, 88), point(96, 112), -1, false)
-      for (const [i, ellipse] of ellipses.entries()) sectorMesh.setSector(i, ellipse, sectors[i], RED)
-    }
+    lines.setLine(0, start, end, fadeCenter, RED)
+    // A quarter of an ellipse whose 3D center lands off its center (perspective), and three quarters of a circle.
+    ellipses[0].center.set(36, 80)
+    ellipses[0].radii.set(26, 16)
+    ellipses[0].angle = 0.3
+    ellipses[0].origin.set(40, 82)
+    sectors[0].set(ellipses[0].origin, new Vector2(70, 82), new Vector2(40, 40), -1, false)
+    ellipses[1].setCircle(96, 88, 24)
+    sectors[1].set(ellipses[1].origin, new Vector2(120, 88), new Vector2(96, 112), -1, false)
+    for (const [i, ellipse] of ellipses.entries()) sectorMesh.setSector(i, ellipse, sectors[i], RED)
     try {
-      const drawn = await drawRed(write, lines, sectorMesh)
+      const drawn = await drawRed(lines, sectorMesh)
       expect(sectors[0].wide).toBe(false)
       expect(sectors[1].wide).toBe(true)
       const mismatches: string[] = []
@@ -176,14 +160,11 @@ describe.each(BACKENDS)('screen-space shape meshes, on %s', backend => {
   })
 
   it('dithers fill opacity: kept or dropped pixels inside, as many kept as the opacity, anti-aliased edges', async () => {
-    const corners = [new Vector2(), new Vector2(), new Vector2(), new Vector2()]
+    const corners = [new Vector2(10, 12), new Vector2(118, 8), new Vector2(120, 116), new Vector2(6, 120)]
     const quads = new QuadMesh(1, {fillOpacity: 0.25, borderWidth: 1})
-    const write = (pixelRatio: number) => {
-      for (const [i, corner] of [[10, 12], [118, 8], [120, 116], [6, 120]].entries()) corners[i].set(corner[0], corner[1]).divideScalar(pixelRatio)
-      quads.setQuad(0, corners, RED)
-    }
+    quads.setQuad(0, corners, RED)
     try {
-      const drawn = await drawRed(write, quads)
+      const drawn = await drawRed(quads)
       let inside = 0
       let kept = 0
       let edgeGrays = 0
@@ -213,12 +194,10 @@ describe.each(BACKENDS)('screen-space shape meshes, on %s', backend => {
     const halfSize = 0.32
     const corners = Array.from({length: 8}, () => new Vector2())
     const boxes = new BoxMesh(1, {outlineWidth: 1})
-    const write = (pixelRatio: number) => {
-      expect(projectBox(camera, center, orientation, halfSize, SIZE / pixelRatio, SIZE / pixelRatio, corners)).toBe(true)
-      boxes.setBox(0, center, orientation, halfSize, RED)
-    }
+    expect(projectBox(camera, center, orientation, halfSize, SIZE, SIZE, corners)).toBe(true)
+    boxes.setBox(0, center, orientation, halfSize, RED)
     try {
-      const drawn = await drawRed(write, boxes)
+      const drawn = await drawRed(boxes)
       // Seen from +Z: the corner nearest the camera joins the three faces turned to it, along three edges.
       const worldCorners = Array.from({length: 8}, (_, i) => new Vector3(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1)
         .multiplyScalar(halfSize).applyQuaternion(orientation).add(center))
