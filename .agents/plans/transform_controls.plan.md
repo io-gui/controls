@@ -231,7 +231,7 @@ src/
 - **Materials.** `fog = false`. Tone mapping and post-processing apply, as they do to three's own TransformControls under `WebGPURenderer`, which tone-maps at output with no per-material opt-out.
 - **Raycasts.** Shape meshes ignore them, since their billboard geometry would hit near the origin. Apps use `axis` instead.
 - **Viewport sub-rects.** Vertex stages use `viewportSize` instead of `screenSize` (6 sites in sdf, fatLine and shapeMeshes). Shapes then draw where they're hit when `renderer.setViewport` and `viewport` select a sub-rect; full-canvas renders are unchanged. Dither keeps `screenCoordinate`.
-- **Debug only.** The pixel-ratio uniform's render hook warns once when the renderer's CSS size differs from the region, e.g. a CSS-stretched canvas, where shapes and hits would misalign.
+- **Debug only.** The shapes' `onBeforeRender` warns once when the target's proportions differ from the region's, where shapes and hits would misalign. Its resolution is free: shapes scale by the target viewport's width over the region's CSS width (`ShapeMesh.viewWidth`), not by the renderer's pixel ratio.
 
 ## Behavior differences from three (for the README)
 
@@ -352,7 +352,7 @@ Every phase leaves lint, `tsc -b` and tests green.
 ## Risks
 
 - **Two backends.** Vitest's Chromium runs real WebGPU, and `WebGPURenderer` falls back to WebGL2 elsewhere (near plane at `z = -w`, `readPixels` rows from the bottom): GPU tests run on both (p6 review found ortho arrows lost on WebGL2).
-- **Region vs renderer size** (a stretched canvas) misaligns hits. Covered by the debug warning and the README.
+- **Region vs renderer proportions** (a canvas stretched out of proportion) misaligns hits. Covered by the debug warning and the README.
 - **Shift in three's example** both toggles snapping (in the app) and constrains (io). Documented.
 - **Escape in three's example** calls `reset()` from a `window` listener. Our `document` listener cancels first, so `reset()` finds no drag: Escape cancels rather than resets. Documented.
 - **The user's pipeline.** The helper goes through it (bloom, tone mapping, MRT outputs such as normals and velocity), like three's own.

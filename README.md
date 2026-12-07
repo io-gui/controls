@@ -36,8 +36,8 @@ Requirements:
 - `WebGPURenderer` from `three/webgpu`, on either backend: WebGPU, or the WebGL2 one it falls back to. `WebGLRenderer`
   can't draw the gizmo's node materials.
 - With an import map, map `three/webgpu` and `three/tsl` (the package imports both), as three's WebGPU examples do.
-- The renderer's size is the canvas' CSS size (`renderer.setSize`): handles are drawn by the renderer's size and hit
-  by the canvas', so a canvas stretched by CSS misaligns them.
+- The renderer (or the render target) has the proportions of the canvas' CSS size, or of `viewport`, at any resolution:
+  a canvas stretched out of proportion by CSS misaligns handles and hits.
 
 ## Differences from three's TransformControls
 
