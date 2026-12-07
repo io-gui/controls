@@ -1,5 +1,5 @@
 // three.js' examples/misc_controls_transform.html (MIT License, three.js authors) on WebGPURenderer, with a switch
-// between three's TransformControls and this one. textures/crate.gif is three.js' (MIT License, three.js authors).
+// between three's TransformControls and this one.
 
 import * as THREE from 'three/webgpu';
 
@@ -43,7 +43,7 @@ async function init() {
 	light.position.set( 1, 1, 1 );
 	scene.add( light );
 
-	const texture = new THREE.TextureLoader().load( 'textures/crate.gif' );
+	const texture = new THREE.TextureLoader().load( 'https://threejs.org/examples/textures/crate.gif' );
 	texture.colorSpace = THREE.SRGBColorSpace;
 	texture.anisotropy = renderer.getMaxAnisotropy();
 

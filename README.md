@@ -108,7 +108,7 @@ Requirements:
 ## Credits
 
 - The API, its behavior and the demo follow three.js' `TransformControls` and its `misc_controls_transform` example
-  (MIT License, three.js authors). `textures/crate.gif` is three.js' (MIT License).
+  (MIT License, three.js authors). The demo loads its crate texture from threejs.org.
 - The gizmos come from [io-gui](https://github.com/io-gui/io)'s `@io-gui/three` (MIT License).
 
 ## License

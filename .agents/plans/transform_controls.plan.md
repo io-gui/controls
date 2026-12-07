@@ -306,7 +306,7 @@ src/
   - `scene.add(control.getHelper())`;
   - `dragging-changed` → `orbit.enabled`, as in three.
 - **Implementation switch:** between three's `TransformControls` and this one, on the same code path. This is the drop-in check, by eye.
-- **Texture:** the crate texture copied from three's examples (MIT, credited).
+- **Texture:** three's crate texture, loaded from `https://threejs.org/examples/textures/crate.gif`.
 - **Imports:** none from io. The demo stays close to three's example for diffing (JS, not linted).
 
 ## Tests
